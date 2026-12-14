@@ -25,6 +25,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.speech.tts.UtteranceProgressListener
 import java.io.File
+import android.os.ParcelFileDescriptor
 
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
@@ -315,6 +316,12 @@ private fun downloadAudio() {
 
     val fileName = "AURIX_Narration_${System.currentTimeMillis()}.wav"
     val tempFile = File(cacheDir, fileName)
+    val outputDescriptor = ParcelFileDescriptor.open(
+    tempFile,
+    ParcelFileDescriptor.MODE_CREATE or
+    ParcelFileDescriptor.MODE_READ_WRITE or
+    ParcelFileDescriptor.MODE_TRUNCATE
+)
     val utteranceId = "aurix_download_audio"
 
     statusText.text = "Preparing audio file..."
@@ -325,6 +332,7 @@ private fun downloadAudio() {
 
             override fun onDone(id: String) {
                 try {
+                    outputDescriptor.close()
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                         put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav")
@@ -378,11 +386,11 @@ private fun downloadAudio() {
     )
 
     val result = tts?.synthesizeToFile(
-        cleanScript,
-        Bundle(),
-        tempFile,
-        utteranceId
-    )
+    cleanScript,
+    Bundle(),
+    outputDescriptor,
+    utteranceId
+)
 
     if (result != TextToSpeech.SUCCESS) {
         statusText.text = "Audio generation could not start"
