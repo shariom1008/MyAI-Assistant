@@ -239,7 +239,36 @@ NOTE: यह editable starter template है, researched/fact-checked final scr
             "Voice preview could not start. Check the device's Text-to-Speech settings."
         }
     }
+private fun generateScenes() {
+    val text = scriptInput.text.toString().trim()
 
+    if (text.isEmpty()) {
+        Toast.makeText(this, "पहले script लिखो", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    scenes.clear()
+
+    val paragraphs = text.split("\n")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+    val chunks = paragraphs.chunked(
+        (paragraphs.size / 6).coerceAtLeast(1)
+    ).take(6)
+
+    chunks.forEachIndexed { index, lines ->
+        scenes.add(
+            Scene(
+                title = "Scene ${index + 1}",
+                narration = lines.joinToString("\n"),
+                visual = "Create a realistic cinematic vertical 9:16 visual for: ${lines.joinToString(" ")}"
+            )
+        )
+    }
+
+    renderScenes()
+}
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("hi", "IN"))
