@@ -91,7 +91,7 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
             setHintTextColor(Color.rgb(115, 139, 170))
             setTextColor(white)
             textSize = 14f
-            singleLine = false
+            setSingleLine(false)
             minLines = 2
             maxLines = 3
             setPadding(dp(14), dp(12), dp(14), dp(12))
