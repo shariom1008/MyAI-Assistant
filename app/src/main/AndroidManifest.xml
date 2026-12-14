@@ -54,6 +54,11 @@
             android:name=".MainActivity"
             android:exported="false" />
 
+        <!-- AURIX YouTube Shorts Studio -->
+        <activity
+            android:name=".YouTubeStudioActivity"
+            android:exported="false" />
+
         <!-- AURIX voice service -->
         <service
             android:name=".AurixService"
