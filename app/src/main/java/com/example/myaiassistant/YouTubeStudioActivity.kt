@@ -227,23 +227,51 @@ NOTE: यह editable starter template है, researched/fact-checked final scr
         Toast.makeText(this, "YouTube Shorts draft saved", Toast.LENGTH_SHORT).show()
     }
 
-    private fun speakScript() {
-        val script = scriptInput.text.toString().trim()
-        if (script.isBlank()) {
-            Toast.makeText(this, "Write or create a script first", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (!ttsReady) {
-            statusText.text = "Text-to-speech is initializing. Try again in a moment."
-            return
-        }
-        val result = tts?.speak(script, TextToSpeech.QUEUE_FLUSH, null, "aurix_shorts_preview")
-        statusText.text = if (result == TextToSpeech.SUCCESS) {
-            "Playing a voice preview using your phone's installed Hindi TTS voice."
-        } else {
-            "Voice preview could not start. Check the device's Text-to-Speech settings."
-        }
+private fun speakScript() {
+    val rawScript = scriptInput.text.toString().trim()
+
+    if (rawScript.isBlank()) {
+        Toast.makeText(this, "Write or create a script first", Toast.LENGTH_SHORT).show()
+        return
     }
+
+    if (!ttsReady) {
+        statusText.text = "Text-to-speech is initializing. Try again in a moment."
+        return
+    }
+
+    val cleanScript = rawScript.lines()
+        .filterNot { line ->
+            val s = line.trim()
+            s.startsWith("[") ||
+            s.startsWith("NOTE:", ignoreCase = true) ||
+            s.startsWith("HOOK", ignoreCase = true) ||
+            s.startsWith("INTRO", ignoreCase = true) ||
+            s.startsWith("FACT", ignoreCase = true) ||
+            s.startsWith("ENDING", ignoreCase = true)
+        }
+        .joinToString("\n")
+        .trim()
+
+    if (cleanScript.isBlank()) {
+        Toast.makeText(this, "No narration text found", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    val result = tts?.speak(
+        cleanScript,
+        TextToSpeech.QUEUE_FLUSH,
+        null,
+        "aurix_shorts_preview"
+    )
+
+    statusText.text = if (result == TextToSpeech.SUCCESS) {
+        "Playing clean Hindi narration preview."
+    } else {
+        "Voice preview could not start."
+    }
+}
+
 private fun generateScenes() {
     val text = scriptInput.text.toString().trim()
 
