@@ -355,6 +355,41 @@ private fun saveScenes() {
 
     Toast.makeText(this, "Scenes saved successfully!", Toast.LENGTH_SHORT).show()
 }
+private fun loadScenes() {
+    val saved = getSharedPreferences(
+        "aurix_youtube_studio",
+        MODE_PRIVATE
+    ).getString("saved_scenes", null)
+
+    if (saved.isNullOrEmpty()) {
+        Toast.makeText(this, "No saved scenes found", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    try {
+        val jsonArray = JSONArray(saved)
+        scenes.clear()
+
+        for (i in 0 until jsonArray.length()) {
+            val obj = jsonArray.getJSONObject(i)
+
+            scenes.add(
+                Scene(
+                    title = obj.optString("title"),
+                    narration = obj.optString("narration"),
+                    visual = obj.optString("visual")
+                )
+            )
+        }
+
+        renderScenes()
+
+        Toast.makeText(this, "Scenes loaded successfully!", Toast.LENGTH_SHORT).show()
+
+    } catch (e: Exception) {
+        Toast.makeText(this, "Scenes load error: ${e.message}", Toast.LENGTH_LONG).show()
+    }
+}
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("hi", "IN"))
