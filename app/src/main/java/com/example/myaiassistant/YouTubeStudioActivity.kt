@@ -41,6 +41,7 @@ data class Scene(
 )
 
 private val scenes = mutableListOf<Scene>()
+private val sceneEditors = mutableListOf<Pair<EditText, EditText>>()
 
     private val prefs by lazy {
         getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
