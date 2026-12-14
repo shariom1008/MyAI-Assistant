@@ -28,6 +28,7 @@ import java.io.File
 import android.os.ParcelFileDescriptor
 import java.net.HttpURLConnection
 import java.net.URL
+import android.content.Intent
 
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
@@ -47,7 +48,8 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
 data class Scene(
     val title: String,
     var narration: String,
-    var visual: String
+    var visual: String,
+    var clipUri: String? = null
 )
 
 private val scenes = mutableListOf<Scene>()
