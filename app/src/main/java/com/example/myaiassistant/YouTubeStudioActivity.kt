@@ -163,6 +163,10 @@ page.addView(
     actionButton("LOAD SAVED SCENES") { loadScenes() },
     matchWrap()
 )
+page.addView(
+    actionButton("＋ NEW SCRIPT") { startNewScript() },
+    matchWrap()
+)
 
 page.addView(sceneContainer, matchWrap())
 
@@ -389,6 +393,17 @@ private fun loadScenes() {
     } catch (e: Exception) {
         Toast.makeText(this, "Scenes load error: ${e.message}", Toast.LENGTH_LONG).show()
     }
+}
+private fun startNewScript() {
+    topicInput.text.clear()
+    scriptInput.text.clear()
+    scenes.clear()
+    sceneEditors.clear()
+    sceneContainer.removeAllViews()
+
+    statusText.text = "New project started. Enter a new topic."
+
+    Toast.makeText(this, "New project ready!", Toast.LENGTH_SHORT).show()
 }
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
