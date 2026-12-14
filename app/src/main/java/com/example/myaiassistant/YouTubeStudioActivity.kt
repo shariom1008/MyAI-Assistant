@@ -239,14 +239,14 @@ NOTE: यह editable starter template है, researched/fact-checked final scr
         try {
             val url = URL(
                 
-"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=$apiKey"
+"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
                 )
             connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             connection.connectTimeout = 30000
             connection.readTimeout = 60000
             connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("x-goog-api-key", apiKey)
 
             val prompt = """
                 Create an original Hindi YouTube Shorts script about: $topic
