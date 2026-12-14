@@ -32,6 +32,15 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var statusText: TextView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private lateinit var sceneContainer: LinearLayout
+
+data class Scene(
+    val title: String,
+    var narration: String,
+    var visual: String
+)
+
+private val scenes = mutableListOf<Scene>()
 
     private val prefs by lazy {
         getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
