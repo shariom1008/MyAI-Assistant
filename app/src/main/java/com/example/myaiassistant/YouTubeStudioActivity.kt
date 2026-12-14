@@ -325,6 +325,36 @@ private fun renderScenes() {
         })
     }
 }
+private fun saveScenes() {
+    if (scenes.isEmpty()) {
+        Toast.makeText(this, "Pehle Generate Scenes karo", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    val jsonArray = JSONArray()
+
+    scenes.forEachIndexed { index, scene ->
+        val editor = sceneEditors.getOrNull(index)
+
+        if (editor != null) {
+            scene.narration = editor.first.text.toString()
+            scene.visual = editor.second.text.toString()
+        }
+
+        val obj = JSONObject()
+        obj.put("title", scene.title)
+        obj.put("narration", scene.narration)
+        obj.put("visual", scene.visual)
+        jsonArray.put(obj)
+    }
+
+    getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
+        .edit()
+        .putString("saved_scenes", jsonArray.toString())
+        .apply()
+
+    Toast.makeText(this, "Scenes saved successfully!", Toast.LENGTH_SHORT).show()
+}
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("hi", "IN"))
