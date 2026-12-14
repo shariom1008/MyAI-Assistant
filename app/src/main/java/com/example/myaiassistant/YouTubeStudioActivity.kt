@@ -395,10 +395,17 @@ private fun getCleanNarration(rawScript: String): String {
             narration.appendLine(s)
         }
     }
-
-    return narration.toString()
-        .replace("**", "")
-        .trim()
+return narration.toString()
+    .replace("**", "")
+    .replace("*", "")
+    .replace("#", "")
+    .replace("_", "")
+    .replace("—", " ")
+    .replace("–", " ")
+    .replace("-", " ")
+    .replace(":", " ")
+    .replace("।", "। ")
+    .trim()
 }
 
 
