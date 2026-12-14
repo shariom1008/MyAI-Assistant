@@ -727,10 +727,12 @@ private fun saveScenes() {
 
                     scenes.add(
                         Scene(
-                            title = obj.optString("title"),
-                            narration = obj.optString("narration"),
-                            visual = obj.optString("visual")
-                        )
+    title = obj.optString("title"),
+    narration = obj.optString("narration"),
+    visual = obj.optString("visual"),
+    clipUri = obj.optString("clipUri", "")
+        .takeIf { it.isNotBlank() }
+)
                     )
                 }
 
