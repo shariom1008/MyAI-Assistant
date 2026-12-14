@@ -369,40 +369,64 @@ private fun saveScenes() {
         .apply()
 
     Toast.makeText(this, "Project saved successfully!", Toast.LENGTH_SHORT).show()
-}
-private fun loadScenes() {
-    val saved = getSharedPreferences(
-        "aurix_youtube_studio",
-        MODE_PRIVATE
-    ).getString("saved_scenes", null)
+}private fun loadScenes() {
+    val prefs = getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
 
-    if (saved.isNullOrEmpty()) {
-        Toast.makeText(this, "No saved scenes found", Toast.LENGTH_SHORT).show()
-        return
-    }
+    val saved = prefs.getString("saved_projects", "[]")
 
     try {
-        val jsonArray = JSONArray(saved)
-        scenes.clear()
+        val projects = JSONArray(saved)
 
-        for (i in 0 until jsonArray.length()) {
-            val obj = jsonArray.getJSONObject(i)
-
-            scenes.add(
-                Scene(
-                    title = obj.optString("title"),
-                    narration = obj.optString("narration"),
-                    visual = obj.optString("visual")
-                )
-            )
+        if (projects.length() == 0) {
+            Toast.makeText(this, "No saved projects found", Toast.LENGTH_SHORT).show()
+            return
         }
 
-        renderScenes()
+        val names = Array(projects.length()) { i ->
+            val project = projects.getJSONObject(i)
+            val topic = project.optString("topic", "").ifBlank { "Untitled Project" }
+            "Project ${i + 1} — $topic"
+        }
 
-        Toast.makeText(this, "Scenes loaded successfully!", Toast.LENGTH_SHORT).show()
+        AlertDialog.Builder(this)
+            .setTitle("MY SAVED PROJECTS")
+            .setItems(names) { _, which ->
+
+                val project = projects.getJSONObject(which)
+
+                topicInput.setText(project.optString("topic"))
+                scriptInput.setText(project.optString("script"))
+
+                scenes.clear()
+                sceneEditors.clear()
+
+                val sceneArray = project.getJSONArray("scenes")
+
+                for (i in 0 until sceneArray.length()) {
+                    val obj = sceneArray.getJSONObject(i)
+
+                    scenes.add(
+                        Scene(
+                            title = obj.optString("title"),
+                            narration = obj.optString("narration"),
+                            visual = obj.optString("visual")
+                        )
+                    )
+                }
+
+                renderScenes()
+
+                Toast.makeText(
+                    this,
+                    "Project opened successfully!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
 
     } catch (e: Exception) {
-        Toast.makeText(this, "Scenes load error: ${e.message}", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Load error: ${e.message}", Toast.LENGTH_LONG).show()
     }
 }
 private fun startNewScript() {
