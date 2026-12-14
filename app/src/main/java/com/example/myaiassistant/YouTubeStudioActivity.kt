@@ -449,19 +449,7 @@ private fun downloadAudio() {
         Toast.makeText(this, "Hindi voice is not ready", Toast.LENGTH_SHORT).show()
         return
     }
-
-    val cleanScript = rawScript.lines()
-        .filterNot { line ->
-            val s = line.trim()
-            s.startsWith("[") ||
-            s.startsWith("NOTE:", ignoreCase = true) ||
-            s.startsWith("HOOK", ignoreCase = true) ||
-            s.startsWith("INTRO", ignoreCase = true) ||
-            s.startsWith("FACT", ignoreCase = true) ||
-            s.startsWith("ENDING", ignoreCase = true)
-        }
-        .joinToString("\n")
-        .trim()
+val cleanScript = getCleanNarration(rawScript)
 
     if (cleanScript.isBlank()) {
         Toast.makeText(this, "No narration found", Toast.LENGTH_SHORT).show()
