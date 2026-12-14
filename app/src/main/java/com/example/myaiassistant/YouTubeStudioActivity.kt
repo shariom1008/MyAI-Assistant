@@ -26,6 +26,8 @@ import android.provider.MediaStore
 import android.speech.tts.UtteranceProgressListener
 import java.io.File
 import android.os.ParcelFileDescriptor
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
@@ -221,6 +223,110 @@ page.addView(sceneContainer, matchWrap())
 आपको इनमें से कौन-सी बात सबसे ज्यादा हैरान करने वाली लगी? Comment में बताइए और ऐसी ही videos के लिए RAHASYA UNLIMITED को subscribe करें।
 
 NOTE: यह editable starter template है, researched/fact-checked final script नहीं।"""
+    private fun generateWithGemini(topic: String) {
+    val apiKey = BuildConfig.GEMINI_API_KEY
+
+    if (apiKey.isBlank()) {
+        statusText.text = "Gemini API Key missing. Check GitHub Secrets."
+        return
+    }
+
+    statusText.text = "Gemini AI is creating your Hindi script..."
+
+    Thread {
+        var connection: HttpURLConnection? = null
+
+        try {
+            val url = URL(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey"
+            )
+
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 30000
+            connection.readTimeout = 60000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+
+            val prompt = """
+                Create an original Hindi YouTube Shorts script about: $topic
+
+                Channel: RAHASYA UNLIMITED
+                Language: Natural spoken Hindi.
+                Duration: 50 to 60 seconds.
+                Structure:
+                HOOK
+                INTRO
+                FACT 1
+                FACT 2
+                FACT 3
+                ENDING
+
+                Rules:
+                - Write an engaging, suspenseful opening.
+                - Give specific, meaningful information.
+                - Never invent facts, dates or statistics.
+                - If a fact is uncertain, clearly say so.
+                - Suggest a relevant visual for each scene.
+                - Do not use placeholders.
+                - Do not add explanations outside the script.
+            """.trimIndent()
+
+            val body = JSONObject().apply {
+                put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject().put(
+                            "parts",
+                            JSONArray().put(
+                                JSONObject().put("text", prompt)
+                            )
+                        )
+                    )
+                )
+            }
+
+            connection.outputStream.use {
+                it.write(body.toString().toByteArray(Charsets.UTF_8))
+            }
+
+            val responseCode = connection.responseCode
+
+            val responseText = (
+                if (responseCode in 200..299) {
+                    connection.inputStream
+                } else {
+                    connection.errorStream
+                }
+            )?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+            if (responseCode !in 200..299) {
+                throw Exception("Gemini API error ($responseCode): $responseText")
+            }
+
+            val result = JSONObject(responseText)
+                .getJSONArray("candidates")
+                .getJSONObject(0)
+                .getJSONObject("content")
+                .getJSONArray("parts")
+                .getJSONObject(0)
+                .getString("text")
+
+            runOnUiThread {
+                scriptInput.setText(result.trim())
+                statusText.text =
+                    "Gemini AI script created. Verify facts and sources before publishing."
+            }
+
+        } catch (e: Exception) {
+            runOnUiThread {
+                statusText.text = "Gemini error: ${e.message}"
+            }
+        } finally {
+            connection?.disconnect()
+        }
+    }.start()
+    }
 
     private fun saveDraft() {
         val topic = topicInput.text.toString().trim()
