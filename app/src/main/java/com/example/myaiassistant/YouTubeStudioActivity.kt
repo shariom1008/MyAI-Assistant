@@ -142,6 +142,28 @@ private val scenes = mutableListOf<Scene>()
         row.addView(actionButton("SAVE DRAFT") { saveDraft() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(6) })
         row.addView(actionButton("LISTEN  ▶") { speakScript() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginStart = dp(6) })
         page.addView(row, matchWrap().apply { bottomMargin = dp(18) })
+        addSection(page, "3  •  SCENE MANAGER")
+
+sceneContainer = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+}
+
+page.addView(
+    actionButton("GENERATE SCENES") { generateScenes() },
+    matchWrap()
+)
+
+page.addView(
+    actionButton("SAVE SCENES") { saveScenes() },
+    matchWrap()
+)
+
+page.addView(
+    actionButton("LOAD SAVED SCENES") { loadScenes() },
+    matchWrap()
+)
+
+page.addView(sceneContainer, matchWrap())
 
         addSection(page, "3  •  PRODUCTION STATUS")
         statusText = TextView(this).apply {
