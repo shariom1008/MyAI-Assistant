@@ -625,6 +625,19 @@ private fun renderScenes() {
         card.addView(narration, matchWrap().apply {
             topMargin = dp(10)
         })
+        card.addView(
+    actionButton(
+        if (scene.clipUri != null)
+            "VIDEO SELECTED ✓"
+        else
+            "CHOOSE VIDEO FROM GALLERY"
+    ) {
+        pickVideoForScene(index)
+    },
+    matchWrap().apply {
+        topMargin = dp(12)
+    }
+)
         card.addView(visual, matchWrap().apply {
             topMargin = dp(10)
         })
@@ -773,6 +786,53 @@ private fun startNewScript() {
             setPadding(0, dp(4), 0, dp(9))
         }, matchWrap())
     }
+    private fun pickVideoForScene(index: Int) {
+    pendingSceneIndex = index
+
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "video/*"
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+    }
+
+    startActivityForResult(intent, 2101)
+}
+
+override fun onActivityResult(
+    requestCode: Int,
+    resultCode: Int,
+    data: Intent?
+) {
+    super.onActivityResult(requestCode, resultCode, data)
+
+    if (requestCode == 2101 &&
+        resultCode == RESULT_OK &&
+        data?.data != null
+    ) {
+        val uri = data.data!!
+
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+
+            if (pendingSceneIndex in scenes.indices) {
+                scenes[pendingSceneIndex].clipUri = uri.toString()
+
+                renderScenes()
+
+                statusText.text =
+                    "Video selected for Scene ${pendingSceneIndex + 1}"
+            }
+        } catch (e: Exception) {
+            statusText.text = "Video selection error: ${e.message}"
+        }
+    }
+
+    pendingSceneIndex = -1
+}
 
     private fun actionButton(label: String, action: () -> Unit): Button = Button(this).apply {
         text = label
