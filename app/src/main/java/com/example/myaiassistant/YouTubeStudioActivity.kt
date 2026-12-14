@@ -18,6 +18,7 @@ import android.widget.Toast
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+import android.app.AlertDialog
 
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
@@ -335,7 +336,10 @@ private fun saveScenes() {
         return
     }
 
-    val jsonArray = JSONArray()
+    val prefs = getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
+    val projects = JSONArray(prefs.getString("saved_projects", "[]"))
+
+    val sceneArray = JSONArray()
 
     scenes.forEachIndexed { index, scene ->
         val editor = sceneEditors.getOrNull(index)
@@ -349,15 +353,22 @@ private fun saveScenes() {
         obj.put("title", scene.title)
         obj.put("narration", scene.narration)
         obj.put("visual", scene.visual)
-        jsonArray.put(obj)
+        sceneArray.put(obj)
     }
 
-    getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
-        .edit()
-        .putString("saved_scenes", jsonArray.toString())
+    val project = JSONObject()
+    project.put("topic", topicInput.text.toString().trim())
+    project.put("script", scriptInput.text.toString())
+    project.put("scenes", sceneArray)
+    project.put("savedAt", System.currentTimeMillis())
+
+    projects.put(project)
+
+    prefs.edit()
+        .putString("saved_projects", projects.toString())
         .apply()
 
-    Toast.makeText(this, "Scenes saved successfully!", Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, "Project saved successfully!", Toast.LENGTH_SHORT).show()
 }
 private fun loadScenes() {
     val saved = getSharedPreferences(
