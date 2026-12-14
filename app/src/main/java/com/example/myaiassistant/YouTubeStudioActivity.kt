@@ -672,6 +672,7 @@ private fun saveScenes() {
         obj.put("title", scene.title)
         obj.put("narration", scene.narration)
         obj.put("visual", scene.visual)
+        obj.put("clipUri", scene.clipUri ?: "")
         sceneArray.put(obj)
     }
 
