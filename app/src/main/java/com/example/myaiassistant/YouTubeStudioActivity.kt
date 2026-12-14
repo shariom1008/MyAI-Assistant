@@ -349,6 +349,59 @@ connection.setRequestProperty("x-goog-api-key", apiKey)
         Toast.makeText(this, "YouTube Shorts draft saved", Toast.LENGTH_SHORT).show()
     }
 
+private fun getCleanNarration(rawScript: String): String {
+    val lines = rawScript.lines()
+    val narration = StringBuilder()
+    var insideVisual = false
+    var insideVoiceover = false
+
+    for (line in lines) {
+        val s = line.trim()
+
+        if (s.isBlank()) continue
+
+        if (s.contains("विजुअल", ignoreCase = true) ||
+            s.contains("VISUAL", ignoreCase = true)) {
+            insideVisual = true
+            insideVoiceover = false
+            continue
+        }
+
+        if (s.contains("वॉइसओवर", ignoreCase = true) ||
+            s.contains("VOICEOVER", ignoreCase = true)) {
+            insideVisual = false
+            insideVoiceover = true
+
+            val content = s.substringAfter(":", "").trim()
+            if (content.isNotBlank()) narration.appendLine(content)
+            continue
+        }
+
+        if (s.startsWith("[") ||
+            s.startsWith("**[") ||
+            s.startsWith("NOTE:", ignoreCase = true)) {
+            insideVisual = false
+            insideVoiceover = false
+            continue
+        }
+
+        if (insideVisual) continue
+
+        if (insideVoiceover) {
+            narration.appendLine(s)
+        } else if (!s.startsWith("**") &&
+                   !s.startsWith("विजुअल") &&
+                   !s.startsWith("Visual")) {
+            narration.appendLine(s)
+        }
+    }
+
+    return narration.toString()
+        .replace("**", "")
+        .trim()
+}
+
+
 private fun speakScript() {
     val rawScript = scriptInput.text.toString().trim()
 
@@ -362,18 +415,7 @@ private fun speakScript() {
         return
     }
 
-    val cleanScript = rawScript.lines()
-        .filterNot { line ->
-            val s = line.trim()
-            s.startsWith("[") ||
-            s.startsWith("NOTE:", ignoreCase = true) ||
-            s.startsWith("HOOK", ignoreCase = true) ||
-            s.startsWith("INTRO", ignoreCase = true) ||
-            s.startsWith("FACT", ignoreCase = true) ||
-            s.startsWith("ENDING", ignoreCase = true)
-        }
-        .joinToString("\n")
-        .trim()
+    val cleanScript = getCleanNarration(rawScript)
 
     if (cleanScript.isBlank()) {
         Toast.makeText(this, "No narration text found", Toast.LENGTH_SHORT).show()
@@ -393,6 +435,7 @@ private fun speakScript() {
         "Voice preview could not start."
     }
 }
+
 
 private fun downloadAudio() {
     val rawScript = scriptInput.text.toString().trim()
