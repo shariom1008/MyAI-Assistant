@@ -144,6 +144,10 @@ private val sceneEditors = mutableListOf<Pair<EditText, EditText>>()
         row.addView(actionButton("SAVE DRAFT") { saveDraft() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(6) })
         row.addView(actionButton("LISTEN  ▶") { speakScript() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginStart = dp(6) })
         page.addView(row, matchWrap().apply { bottomMargin = dp(18) })
+        page.addView(
+    actionButton("DOWNLOAD AUDIO  ↓") { downloadAudio() },
+    matchWrap().apply { bottomMargin = dp(18) }
+)
         addSection(page, "3  •  SCENE MANAGER")
 
 sceneContainer = LinearLayout(this).apply {
