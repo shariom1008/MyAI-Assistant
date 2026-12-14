@@ -1,0 +1,269 @@
+package com.example.myaiassistant
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.util.Locale
+
+/**
+ * First offline-friendly AURIX YouTube Studio milestone.
+ * This screen creates and saves an editable Shorts script draft and can read
+ * the script using Android's installed Hindi TTS voice. It does not claim to
+ * research facts, generate video footage, or upload to YouTube yet.
+ */
+class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
+
+    private lateinit var topicInput: EditText
+    private lateinit var scriptInput: EditText
+    private lateinit var statusText: TextView
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+
+    private val prefs by lazy {
+        getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
+    }
+
+    private val bg = Color.rgb(4, 10, 27)
+    private val card = Color.rgb(13, 25, 51)
+    private val cyan = Color.rgb(80, 220, 255)
+    private val white = Color.WHITE
+    private val muted = Color.rgb(155, 177, 205)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = Color.BLACK
+        tts = TextToSpeech(this, this)
+        buildScreen()
+    }
+
+    private fun buildScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(bg)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(24), dp(18), dp(28))
+        }
+        scroll.addView(page)
+        setContentView(scroll)
+
+        val back = TextView(this).apply {
+            text = "‹   BACK TO AURIX"
+            textSize = 13f
+            setTextColor(cyan)
+            setPadding(0, 0, 0, dp(18))
+            setOnClickListener { finish() }
+        }
+        page.addView(back)
+
+        page.addView(TextView(this).apply {
+            text = "AI YOUTUBE STUDIO"
+            textSize = 23f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+            setTextColor(white)
+        })
+        page.addView(TextView(this).apply {
+            text = "RAHASYA UNLIMITED  •  SHORTS WORKSPACE"
+            textSize = 9f
+            letterSpacing = 0.12f
+            setTextColor(cyan)
+            setPadding(0, dp(5), 0, dp(18))
+        })
+
+        addSection(page, "1  •  VIDEO TOPIC")
+        topicInput = EditText(this).apply {
+            hint = "Example: Haripurdhar snowfall mystery"
+            setHintTextColor(Color.rgb(115, 139, 170))
+            setTextColor(white)
+            textSize = 14f
+            singleLine = false
+            minLines = 2
+            maxLines = 3
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fieldBackground()
+        }
+        page.addView(topicInput, matchWrap().apply { bottomMargin = dp(12) })
+
+        val generate = actionButton("CREATE STARTER SCRIPT") {
+            val topic = topicInput.text.toString().trim()
+            if (topic.isBlank()) {
+                topicInput.error = "Enter a topic first"
+            } else {
+                scriptInput.setText(makeStarterScript(topic))
+                statusText.text = "Starter draft created. Verify facts and replace prompts before recording."
+            }
+        }
+        page.addView(generate, matchWrap().apply { bottomMargin = dp(18) })
+
+        addSection(page, "2  •  EDIT YOUR HINDI SCRIPT")
+        scriptInput = EditText(this).apply {
+            hint = "Your Hindi narration will appear here..."
+            setHintTextColor(Color.rgb(115, 139, 170))
+            setTextColor(white)
+            textSize = 14f
+            gravity = Gravity.TOP or Gravity.START
+            minLines = 12
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = fieldBackground()
+        }
+        val savedScript = prefs.getString("draft_script", "").orEmpty()
+        val savedTopic = prefs.getString("draft_topic", "").orEmpty()
+        topicInput.setText(savedTopic)
+        scriptInput.setText(savedScript)
+        page.addView(scriptInput, matchWrap().apply { bottomMargin = dp(12) })
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(actionButton("SAVE DRAFT") { saveDraft() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(6) })
+        row.addView(actionButton("LISTEN  ▶") { speakScript() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginStart = dp(6) })
+        page.addView(row, matchWrap().apply { bottomMargin = dp(18) })
+
+        addSection(page, "3  •  PRODUCTION STATUS")
+        statusText = TextView(this).apply {
+            text = "Ready. Create a starter script or write your own narration."
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = cardBackground()
+        }
+        page.addView(statusText, matchWrap().apply { bottomMargin = dp(12) })
+
+        val roadmap = TextView(this).apply {
+            text = "NEXT MODULES\n\n○ Fact research and source checking\n○ Scene-by-scene visual matching\n○ Automatic 9:16 video rendering\n○ Thumbnail and YouTube metadata\n○ Preview, approval and YouTube upload\n\nCurrent build: local script draft + device TTS only."
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = cardBackground()
+        }
+        page.addView(roadmap, matchWrap())
+    }
+
+    private fun makeStarterScript(topic: String): String = """[HOOK — 0–3 sec]
+क्या आप जानते हैं $topic के बारे में एक ऐसी बात, जो आपको हैरान कर सकती है?
+
+[INTRO — 3–8 sec]
+आज हम जानेंगे $topic से जुड़ी कुछ दिलचस्प बातें।
+
+[FACT 1 — 8–20 sec]
+यहाँ पहला verified fact जोड़ें। उसका भरोसेमंद source जरूर check करें।
+
+[FACT 2 — 20–35 sec]
+यहाँ दूसरा verified fact और उससे जुड़ा visual जोड़ें।
+
+[FACT 3 — 35–48 sec]
+यहाँ तीसरा verified fact या रोचक जानकारी जोड़ें।
+
+[ENDING — 48–55 sec]
+आपको इनमें से कौन-सी बात सबसे ज्यादा हैरान करने वाली लगी? Comment में बताइए और ऐसी ही videos के लिए RAHASYA UNLIMITED को subscribe करें।
+
+NOTE: यह editable starter template है, researched/fact-checked final script नहीं।"""
+
+    private fun saveDraft() {
+        val topic = topicInput.text.toString().trim()
+        val script = scriptInput.text.toString().trim()
+        if (topic.isBlank() || script.isBlank()) {
+            Toast.makeText(this, "Enter a topic and script first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        prefs.edit()
+            .putString("draft_topic", topic)
+            .putString("draft_script", script)
+            .putLong("draft_saved_at", System.currentTimeMillis())
+            .apply()
+        statusText.text = "Draft saved on this phone. You can reopen it from AURIX YouTube Studio."
+        Toast.makeText(this, "YouTube Shorts draft saved", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun speakScript() {
+        val script = scriptInput.text.toString().trim()
+        if (script.isBlank()) {
+            Toast.makeText(this, "Write or create a script first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!ttsReady) {
+            statusText.text = "Text-to-speech is initializing. Try again in a moment."
+            return
+        }
+        val result = tts?.speak(script, TextToSpeech.QUEUE_FLUSH, null, "aurix_shorts_preview")
+        statusText.text = if (result == TextToSpeech.SUCCESS) {
+            "Playing a voice preview using your phone's installed Hindi TTS voice."
+        } else {
+            "Voice preview could not start. Check the device's Text-to-Speech settings."
+        }
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts?.setLanguage(Locale("hi", "IN"))
+            ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+            if (!ttsReady) runOnUiThread {
+                if (::statusText.isInitialized) statusText.text = "Hindi TTS voice is not installed/supported on this phone. Install a Hindi voice in Android Text-to-Speech settings."
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
+    private fun addSection(parent: LinearLayout, label: String) {
+        parent.addView(TextView(this).apply {
+            text = label
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.1f
+            setTextColor(cyan)
+            setPadding(0, dp(4), 0, dp(9))
+        }, matchWrap())
+    }
+
+    private fun actionButton(label: String, action: () -> Unit): Button = Button(this).apply {
+        text = label
+        textSize = 10f
+        isAllCaps = false
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(white)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(12).toFloat()
+            setColor(Color.rgb(18, 65, 105))
+            setStroke(dp(1), Color.rgb(55, 160, 220))
+        }
+        setOnClickListener { action() }
+    }
+
+    private fun fieldBackground() = GradientDrawable().apply {
+        cornerRadius = dp(12).toFloat()
+        setColor(card)
+        setStroke(dp(1), Color.rgb(43, 86, 130))
+    }
+
+    private fun cardBackground() = GradientDrawable().apply {
+        cornerRadius = dp(12).toFloat()
+        setColor(card)
+        setStroke(dp(1), Color.rgb(35, 70, 110))
+    }
+
+    private fun matchWrap() = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    )
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}

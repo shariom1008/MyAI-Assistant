@@ -379,6 +379,10 @@ class MainActivity : Activity() {
         addDrawerItem("⌂","Home"){drawer.visibility=View.GONE;navigate("Home")}
         addDrawerItem("◷","History"){drawer.visibility=View.GONE;navigate("History")}
         addDrawerItem("✦","Shortcuts"){drawer.visibility=View.GONE;navigate("Shortcuts")}
+        addDrawerItem("▶","AI YouTube Studio"){
+            drawer.visibility=View.GONE
+            startActivity(Intent(this, YouTubeStudioActivity::class.java))
+        }
         addDrawerItem("♫","Music"){drawer.visibility=View.GONE;openUrl("https://music.youtube.com")}
         addDrawerItem("▦","Apps"){drawer.visibility=View.GONE;performAppsAction()}
         addDrawerItem("•••","More Apps"){drawer.visibility=View.GONE;performAppsAction()}
