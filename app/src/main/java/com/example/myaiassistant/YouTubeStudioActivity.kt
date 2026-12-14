@@ -269,6 +269,62 @@ private fun generateScenes() {
 
     renderScenes()
 }
+private fun renderScenes() {
+    sceneContainer.removeAllViews()
+    sceneEditors.clear()
+
+    scenes.forEachIndexed { index, scene ->
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = cardBackground()
+        }
+
+        val heading = TextView(this).apply {
+            text = scene.title
+            textSize = 17f
+            setTextColor(cyan)
+            setTypeface(null, Typeface.BOLD)
+        }
+
+        val narration = EditText(this).apply {
+            setText(scene.narration)
+            hint = "Scene narration"
+            setTextColor(white)
+            setHintTextColor(muted)
+            setSingleLine(false)
+            minLines = 3
+            background = fieldBackground()
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+
+        val visual = EditText(this).apply {
+            setText(scene.visual)
+            hint = "Visual prompt"
+            setTextColor(white)
+            setHintTextColor(muted)
+            setSingleLine(false)
+            minLines = 3
+            background = fieldBackground()
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+
+        card.addView(heading, matchWrap())
+        card.addView(narration, matchWrap().apply {
+            topMargin = dp(10)
+        })
+        card.addView(visual, matchWrap().apply {
+            topMargin = dp(10)
+        })
+
+        sceneEditors.add(Pair(narration, visual))
+
+        sceneContainer.addView(card, matchWrap().apply {
+            bottomMargin = dp(12)
+        })
+    }
+}
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("hi", "IN"))
