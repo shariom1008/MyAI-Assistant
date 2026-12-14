@@ -2419,114 +2419,41 @@ private fun setAurixAlarm(
 // TTS INIT
 // =========================================================
 
-override fun onInit(
-    status: Int
-) {
 
-    if (
-        status != TextToSpeech.SUCCESS
-    ) {
+override fun onInit(status: Int) {
+
+    if (status != TextToSpeech.SUCCESS) {
         return
     }
 
-    val tts =
-        textToSpeech
-            ?: return
+    val tts = textToSpeech ?: return
 
     try {
+        val hindiLocale = Locale("hi", "IN")
 
-        // -------------------------------------------------
-        // HINDI INDIA
-        // -------------------------------------------------
-
-        val hindiLocale =
-            Locale(
-                "hi",
-                "IN"
-            )
-
-        val languageResult =
-            tts.setLanguage(
-                hindiLocale
-            )
-
-        // -------------------------------------------------
-        // MALE HINDI VOICE
-        // -------------------------------------------------
-
-        val voices =
-            tts.voices
-                ?.filter {
-
-                    it.locale.language == "hi" &&
-                        !it.isNetworkConnectionRequired
-                }
-                ?: emptyList()
-
-        val maleVoice =
-            voices.firstOrNull {
-
-                val name =
-                    it.name.lowercase(
-                        Locale.getDefault()
-                    )
-
-                name.contains("male") ||
-                    name.contains("man") ||
-                    name.contains("hemant") ||
-                    name.contains("ravi") ||
-                    name.contains("amit") ||
-                    name.contains("hindi")
-            }
+        val languageResult = tts.setLanguage(hindiLocale)
 
         if (
-            maleVoice != null
+            languageResult == TextToSpeech.LANG_MISSING_DATA ||
+            languageResult == TextToSpeech.LANG_NOT_SUPPORTED
         ) {
-
-            tts.voice =
-                maleVoice
+            sendStatus("Hindi voice is not available")
+            return
         }
 
-        // -------------------------------------------------
-        // FALLBACK HINDI
-        // -------------------------------------------------
+        // Respect the Hindi voice selected in VoxSherpa.
+        // Do not manually override it with another voice.
 
-        if (
-            languageResult ==
-            TextToSpeech.LANG_MISSING_DATA ||
-            languageResult ==
-            TextToSpeech.LANG_NOT_SUPPORTED
-        ) {
-
-            // Fallback to default Hindi/India voice
-            tts.language =
-                Locale(
-                    "hi",
-                    "IN"
-                )
-        }
-
-        // -------------------------------------------------
-        // AURIX VOICE STYLE
-        // -------------------------------------------------
-
-        tts.setSpeechRate(
-            0.88f
-        )
-
-        tts.setPitch(
-            0.82f
-        )
-
-        // -------------------------------------------------
-        // GREETING
-        // -------------------------------------------------
+        tts.setSpeechRate(0.90f)
+        tts.setPitch(0.95f)
 
         speakAurixGreeting()
 
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        sendStatus("Voice initialization failed")
     }
 }
+
 private fun speakOnce(
     text: String
 ) {
