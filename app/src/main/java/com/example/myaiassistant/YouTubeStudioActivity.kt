@@ -121,14 +121,14 @@ private val sceneEditors = mutableListOf<Pair<EditText, EditText>>()
         }
         page.addView(topicInput, matchWrap().apply { bottomMargin = dp(12) })
 
-        val generate = actionButton("CREATE STARTER SCRIPT") {
-            val topic = topicInput.text.toString().trim()
-            if (topic.isBlank()) {
-                topicInput.error = "Enter a topic first"
-            } else {
-                scriptInput.setText(makeStarterScript(topic))
-                statusText.text = "Starter draft created. Verify facts and replace prompts before recording."
-            }
+        val generate = actionButton("GENERATE AI SCRIPT") {
+    val topic = topicInput.text.toString().trim()
+
+    if (topic.isBlank()) {
+        topicInput.error = "Enter a topic first"
+    } else {
+        generateWithGemini(topic)
+    }
         }
         page.addView(generate, matchWrap().apply { bottomMargin = dp(18) })
 
