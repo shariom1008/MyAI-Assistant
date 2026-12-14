@@ -19,6 +19,13 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import android.app.AlertDialog
+import android.content.ContentValues
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.speech.tts.UtteranceProgressListener
+import java.io.File
 
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
@@ -275,6 +282,114 @@ private fun speakScript() {
         "Voice preview could not start."
     }
 }
+
+private fun downloadAudio() {
+    val rawScript = scriptInput.text.toString().trim()
+
+    if (rawScript.isBlank()) {
+        Toast.makeText(this, "Write a script first", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    if (!ttsReady || tts == null) {
+        Toast.makeText(this, "Hindi voice is not ready", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    val cleanScript = rawScript.lines()
+        .filterNot { line ->
+            val s = line.trim()
+            s.startsWith("[") ||
+            s.startsWith("NOTE:", ignoreCase = true) ||
+            s.startsWith("HOOK", ignoreCase = true) ||
+            s.startsWith("INTRO", ignoreCase = true) ||
+            s.startsWith("FACT", ignoreCase = true) ||
+            s.startsWith("ENDING", ignoreCase = true)
+        }
+        .joinToString("\n")
+        .trim()
+
+    if (cleanScript.isBlank()) {
+        Toast.makeText(this, "No narration found", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    val fileName = "AURIX_Narration_${System.currentTimeMillis()}.wav"
+    val tempFile = File(cacheDir, fileName)
+    val utteranceId = "aurix_download_audio"
+
+    statusText.text = "Preparing audio file..."
+
+    tts?.setOnUtteranceProgressListener(
+        object : UtteranceProgressListener() {
+            override fun onStart(id: String) {}
+
+            override fun onDone(id: String) {
+                try {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav")
+                        put(
+                            MediaStore.MediaColumns.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/AURIX"
+                        )
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+
+                    val uri = contentResolver.insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        values
+                    ) ?: throw Exception("Could not create download")
+
+                    contentResolver.openOutputStream(uri)?.use { output ->
+                        tempFile.inputStream().use { input ->
+                            input.copyTo(output)
+                        }
+                    } ?: throw Exception("Could not save audio")
+
+                    val complete = ContentValues().apply {
+                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    }
+                    contentResolver.update(uri, complete, null, null)
+
+                    tempFile.delete()
+
+                    runOnUiThread {
+                        statusText.text = "Audio saved in Downloads/AURIX"
+                        Toast.makeText(
+                            this@YouTubeStudioActivity,
+                            "Audio downloaded successfully",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        statusText.text = "Audio could not be saved: ${e.message}"
+                    }
+                }
+            }
+
+            override fun onError(id: String) {
+                tempFile.delete()
+                runOnUiThread {
+                    statusText.text = "Audio generation failed"
+                }
+            }
+        }
+    )
+
+    val result = tts?.synthesizeToFile(
+        cleanScript,
+        Bundle(),
+        tempFile,
+        utteranceId
+    )
+
+    if (result != TextToSpeech.SUCCESS) {
+        statusText.text = "Audio generation could not start"
+    }
+}
+
 
 private fun generateScenes() {
     val text = scriptInput.text.toString().trim()
