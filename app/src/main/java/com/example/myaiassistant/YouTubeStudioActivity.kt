@@ -903,6 +903,45 @@ private fun generateAllSceneAudio(
     }
 }
 
+private fun generateSelectedSceneAudio(
+    selectedScenes: List<Scene>,
+    position: Int = 0,
+    audioFiles: MutableList<File> = mutableListOf(),
+    onComplete: (List<File>?) -> Unit
+) {
+    if (position >= selectedScenes.size) {
+        onComplete(audioFiles)
+        return
+    }
+
+    val sceneIndex = scenes.indexOfFirst {
+        it === selectedScenes[position]
+    }
+
+    if (sceneIndex == -1) {
+        onComplete(null)
+        return
+    }
+
+    generateSceneAudio(sceneIndex) { file ->
+
+        if (file == null) {
+            onComplete(null)
+            return@generateSceneAudio
+        }
+
+        audioFiles.add(file)
+
+        generateSelectedSceneAudio(
+            selectedScenes,
+            position + 1,
+            audioFiles,
+            onComplete
+        )
+    }
+}
+
+
 private fun createNarrationSequence(
     audioFiles: List<File>
 ): EditedMediaItemSequence {
