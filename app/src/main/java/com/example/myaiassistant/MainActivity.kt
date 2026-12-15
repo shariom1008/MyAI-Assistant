@@ -367,11 +367,13 @@ navigate("Home")
                     Color.rgb(40, 75, 110)
                 )
                 setOnClickListener {
-                    if (loadConversation(id) != null) {
-                        aurixUi.conversationBox.removeAllViews()
+                  val conversation = loadConversation(id)
+    ?: return@setOnClickListener
 
-                        val loadedMessages =
-                            loadConversation(id)?.optJSONArray("messages")
+aurixUi.conversationBox.removeAllViews()
+
+val loadedMessages =
+    conversation.optJSONArray("messages")
 
                         if (loadedMessages != null) {
                             for (i in 0 until loadedMessages.length()) {
