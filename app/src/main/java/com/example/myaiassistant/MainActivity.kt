@@ -572,7 +572,7 @@ val chatDate = java.text.SimpleDateFormat(
         setTextColor(Color.WHITE)
         setHintTextColor(Color.LTGRAY)
         textSize = 15f
-        singleLine = true
+        setSingleLine(true)
         setPadding(dp(14), dp(10), dp(14), dp(10))
         background = roundedBackground(
             Color.rgb(35, 42, 58),
