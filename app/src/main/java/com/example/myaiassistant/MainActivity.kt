@@ -21,7 +21,19 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+private data class AurixChatMessage(
+    val role: String,
+    val text: String,
+    val timestamp: Long = System.currentTimeMillis()
+)
 
+private data class AurixConversation(
+    val id: String,
+    var title: String,
+    val createdAt: Long,
+    var updatedAt: Long,
+    val messages: MutableList<AurixChatMessage> = mutableListOf()
+)
 class MainActivity : Activity() {
 
     private lateinit var root: FrameLayout
