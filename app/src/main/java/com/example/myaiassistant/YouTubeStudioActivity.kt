@@ -822,6 +822,60 @@ private fun saveScenes() {
 }
 
 @OptIn(UnstableApi::class)
+private fun generateSceneAudio(
+    index: Int,
+    onComplete: (File?) -> Unit
+) {
+    if (!ttsReady || tts == null) {
+        onComplete(null)
+        return
+    }
+
+    if (index !in scenes.indices) {
+        onComplete(null)
+        return
+    }
+
+    val narration = scenes[index].narration.trim()
+
+    if (narration.isBlank()) {
+        onComplete(null)
+        return
+    }
+
+    val audioFile = File(
+        cacheDir,
+        "AURIX_Scene_${index}_${System.currentTimeMillis()}.wav"
+    )
+
+    val utteranceId = "aurix_scene_$index"
+
+    tts?.setOnUtteranceProgressListener(
+        object : UtteranceProgressListener() {
+
+            override fun onStart(id: String) {}
+
+            override fun onDone(id: String) {
+                onComplete(audioFile)
+            }
+
+            override fun onError(id: String) {
+                onComplete(null)
+            }
+        }
+    )
+
+    val result = tts?.synthesizeToFile(
+        narration,
+        Bundle(),
+        audioFile,
+        utteranceId
+    )
+
+    if (result != TextToSpeech.SUCCESS) {
+        onComplete(null)
+    }
+}
 private fun generateFullHdVideo() {
 
     val selectedScenes = scenes.filter {
