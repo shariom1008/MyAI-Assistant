@@ -570,7 +570,7 @@ private fun showChatPage() {
     
     val inputRow = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(9), dp(10), dp(9))
+        setPadding(dp(14), dp(5), dp(8), dp(5))
         background = roundedBackground(
             Color.rgb(23, 35, 53),
             Color.rgb(54, 83, 112)
@@ -615,7 +615,7 @@ private fun showChatPage() {
 
     val send = TextView(this).apply {
         text = "↑"
-        textSize = 23f
+        textSize = 19f
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
         background = GradientDrawable().apply {
@@ -752,7 +752,7 @@ private fun showChatPage() {
 
     actionRow.addView(
         attach,
-        LinearLayout.LayoutParams(dp(38), dp(36))
+        LinearLayout.LayoutParams(dp(32), dp(30))
     )
 
     actionRow.addView(
@@ -762,12 +762,12 @@ private fun showChatPage() {
 
     actionRow.addView(
         mic,
-        LinearLayout.LayoutParams(dp(38), dp(36))
+        LinearLayout.LayoutParams(dp(32), dp(30))
     )
 
     actionRow.addView(
         send,
-        LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+        LinearLayout.LayoutParams(dp(32), dp(32)).apply {
             marginStart = dp(10)
         }
     )
