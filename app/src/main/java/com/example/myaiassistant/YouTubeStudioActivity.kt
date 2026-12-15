@@ -876,6 +876,32 @@ private fun generateSceneAudio(
         onComplete(null)
     }
 }
+private fun generateAllSceneAudio(
+    index: Int = 0,
+    audioFiles: MutableList<File> = mutableListOf(),
+    onComplete: (List<File>?) -> Unit
+) {
+    if (index >= scenes.size) {
+        onComplete(audioFiles)
+        return
+    }
+
+    generateSceneAudio(index) { file ->
+
+        if (file == null) {
+            onComplete(null)
+            return@generateSceneAudio
+        }
+
+        audioFiles.add(file)
+
+        generateAllSceneAudio(
+            index + 1,
+            audioFiles,
+            onComplete
+        )
+    }
+}
 private fun generateFullHdVideo() {
 
     val selectedScenes = scenes.filter {
