@@ -33,6 +33,7 @@ class AurixOriginalUi(
         fun onMore()
         fun onHome()
         fun onHistory()
+        fun onChat()
         fun onAurix()
         fun onShortcuts()
         fun onSettings()
