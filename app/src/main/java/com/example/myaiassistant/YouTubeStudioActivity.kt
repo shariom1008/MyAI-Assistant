@@ -249,6 +249,7 @@ val videoVolumeSlider = SeekBar(this).apply {
             fromUser: Boolean
         ) {
             originalVideoVolume = progress / 100f
+            videoPreviewPlayer?.volume = originalVideoVolume
         }
         override fun onStartTrackingTouch(seekBar: SeekBar?) {}
         override fun onStopTrackingTouch(seekBar: SeekBar?) {}
