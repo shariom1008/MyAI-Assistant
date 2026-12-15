@@ -627,6 +627,7 @@ val chatDate = java.text.SimpleDateFormat(
         inputRow,
         LinearLayout.LayoutParams(-1, -2)
     )
+    }
 
     private fun createPageOverlay(title: String): Pair<FrameLayout, LinearLayout> {
         root.findViewWithTag<View>("AURIX_PAGE")?.let { root.removeView(it) }
