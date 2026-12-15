@@ -46,6 +46,11 @@ class MainActivity : Activity() {
     private val historyPrefs by lazy {
         getSharedPreferences("aurix_history", MODE_PRIVATE)
     }
+    private val chatPrefs by lazy {
+    getSharedPreferences("aurix_chats", MODE_PRIVATE)
+}
+
+private var currentConversationId: String? = null
 
     private val bgTop = Color.rgb(2, 12, 28)
     private val bgBottom = Color.rgb(9, 2, 25)
@@ -248,19 +253,182 @@ class MainActivity : Activity() {
     }
 
     private fun showHistoryPage() {
-        val overlay = createPageOverlay("HISTORY")
-        val content = overlay.second
-        addSectionTitle(content, "RECENT AURIX ACTIVITY")
-        val history = getRecentHistory().asReversed()
-        if (history.isEmpty()) addMessageCard(content, "AURIX", "No conversation history yet.", true)
-        else history.forEach { item -> addMessageCard(content, item.first, item.second, item.first == "AURIX") }
-        val clear = TextView(this).apply {
-            text = "CLEAR LOCAL HISTORY"; textSize = 10f; gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255,125,155))
-            background = roundedBackground(Color.argb(28,180,40,80), Color.rgb(180,65,100))
-            setOnClickListener { historyPrefs.edit().clear().apply(); showHistoryPage() }
+    val overlay = createPageOverlay("HISTORY")
+    val content = overlay.second
+
+    addSectionTitle(content, "YOUR CONVERSATIONS")
+
+    val searchBox = android.widget.EditText(this).apply {
+        hint = "Search conversations..."
+        textSize = 14f
+        setSingleLine(true)
+        setHintTextColor(Color.rgb(125, 150, 180))
+        setTextColor(Color.WHITE)
+        setPadding(dp(14), 0, dp(14), 0)
+        background = roundedBackground(
+            Color.rgb(15, 28, 52),
+            Color.rgb(45, 85, 125)
+        )
+    }
+
+    content.addView(
+        searchBox,
+        LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(12)
         }
-        content.addView(clear, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)).apply { topMargin = dp(14) })
+    )
+
+    val newChat = TextView(this).apply {
+        text = "+   NEW CHAT"
+        textSize = 13f
+        gravity = Gravity.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.WHITE)
+        background = roundedBackground(
+            Color.rgb(20, 100, 155),
+            Color.rgb(70, 200, 255)
+        )
+        setOnClickListener {
+            createNewConversation()
+
+aurixUi.conversationBox.removeAllViews()
+aurixUi.addAurixMessage("Hello boss! Nayi conversation shuru karein?")
+
+saveConversationMessage(
+    "AURIX",
+    "Hello boss! Nayi conversation shuru karein?"
+)
+
+navigate("Home")
+        }
+    }
+
+    content.addView(
+        newChat,
+        LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(16)
+        }
+    )
+
+    val listContainer = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    content.addView(
+        listContainer,
+        LinearLayout.LayoutParams(-1, -2)
+    )
+
+    fun renderChats(query: String) {
+        listContainer.removeAllViews()
+
+        val chats = getAllConversations().filter { chat ->
+            val title = chat.optString("title", "")
+            val messages = chat.optJSONArray("messages")
+            var matched = title.contains(query, true)
+
+            if (messages != null) {
+                for (i in 0 until messages.length()) {
+                    if (messages.optJSONObject(i)
+                            ?.optString("text", "")
+                            ?.contains(query, true) == true
+                    ) {
+                        matched = true
+                        break
+                    }
+                }
+            }
+            matched
+        }
+
+        if (chats.isEmpty()) {
+            addMessageCard(
+                listContainer,
+                "AURIX",
+                "No conversations found.",
+                true
+            )
+            return
+        }
+
+        chats.forEach { chat ->
+            val id = chat.optString("id")
+            val title = chat.optString("title", "New Chat")
+            val messages = chat.optJSONArray("messages")
+            val count = messages?.length() ?: 0
+
+            val item = TextView(this).apply {
+                text = "$title\n$count messages"
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = roundedBackground(
+                    Color.rgb(14, 25, 48),
+                    Color.rgb(40, 75, 110)
+                )
+                setOnClickListener {
+                    if (loadConversation(id) != null) {
+                        aurixUi.conversationBox.removeAllViews()
+
+                        val loadedMessages =
+                            loadConversation(id)?.optJSONArray("messages")
+
+                        if (loadedMessages != null) {
+                            for (i in 0 until loadedMessages.length()) {
+                                val message = loadedMessages.optJSONObject(i)
+                                val role = message?.optString("role", "") ?: ""
+                                val text = message?.optString("text", "") ?: ""
+
+                                if (role == "YOU") {
+                                    aurixUi.addUserMessage(text)
+                                } else if (role == "AURIX") {
+                                    aurixUi.addAurixMessage(text)
+                                }
+                            }
+                        }
+
+                        navigate("Home")
+                    }
+                }
+            }
+            item.setOnLongClickListener {
+    android.app.AlertDialog.Builder(this)
+        .setTitle("Delete conversation?")
+        .setMessage("This conversation will be permanently deleted.")
+        .setNegativeButton("CANCEL", null)
+        .setPositiveButton("DELETE") { _, _ ->
+            chatPrefs.edit().remove(id).apply()
+            renderChats(searchBox.text.toString())
+        }
+        .show()
+    true
+            }
+
+            listContainer.addView(
+                item,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(9)
+                }
+            )
+        }
+    }
+
+    renderChats("")
+
+    searchBox.addTextChangedListener(object :
+        android.text.TextWatcher {
+        override fun beforeTextChanged(
+            s: CharSequence?, start: Int, count: Int, after: Int
+        ) {}
+
+        override fun onTextChanged(
+            s: CharSequence?, start: Int, before: Int, count: Int
+        ) {
+            renderChats(s?.toString().orEmpty())
+        }
+
+        override fun afterTextChanged(s: android.text.Editable?) {}
+    })
     }
 
     private fun showShortcutsPage() {
@@ -358,6 +526,7 @@ class MainActivity : Activity() {
         while (items.size > 50) items.removeAt(0)
         val encoded = items.joinToString("\n") { "${it.first}\t${it.second.replace("\n"," ")}" }
         historyPrefs.edit().putString("items", encoded).apply()
+        saveConversationMessage(role, text)
     }
 
     private fun getRecentHistory(): List<Pair<String,String>> {
@@ -367,6 +536,89 @@ class MainActivity : Activity() {
             val split=line.split("\t",limit=2)
             if (split.size==2) split[0] to split[1] else null
         }
+    }
+    private fun createNewConversation(): String {
+    val id = java.util.UUID.randomUUID().toString()
+    val now = System.currentTimeMillis()
+
+    val conversation = AurixConversation(
+        id = id,
+        title = "New Chat",
+        createdAt = now,
+        updatedAt = now
+    )
+
+    val json = org.json.JSONObject().apply {
+        put("id", conversation.id)
+        put("title", conversation.title)
+        put("createdAt", conversation.createdAt)
+        put("updatedAt", conversation.updatedAt)
+        put("messages", org.json.JSONArray())
+    }
+
+    chatPrefs.edit()
+        .putString(id, json.toString())
+        .apply()
+
+    currentConversationId = id
+    return id
+    }
+    private fun saveConversationMessage(role: String, text: String) {
+    var id = currentConversationId
+
+    if (id == null || chatPrefs.getString(id, null) == null) {
+        id = createNewConversation()
+    }
+
+    val json = org.json.JSONObject(
+        chatPrefs.getString(id, "{}")
+    )
+
+    val messages = json.optJSONArray("messages")
+        ?: org.json.JSONArray()
+
+    messages.put(
+        org.json.JSONObject().apply {
+            put("role", role)
+            put("text", text)
+            put("timestamp", System.currentTimeMillis())
+        }
+    )
+
+    json.put("messages", messages)
+    json.put("updatedAt", System.currentTimeMillis())
+
+    if (json.optString("title") == "New Chat" && role == "YOU") {
+        json.put("title", text.take(40))
+    }
+
+    chatPrefs.edit()
+        .putString(id, json.toString())
+        .apply()
+    }
+    private fun getAllConversations(): List<org.json.JSONObject> {
+    return chatPrefs.all.values
+        .mapNotNull { value ->
+            try {
+                org.json.JSONObject(value.toString())
+            } catch (_: Exception) {
+                null
+            }
+        }
+        .sortedByDescending {
+            it.optLong("updatedAt", 0L)
+        }
+    }
+    private fun loadConversation(id: String): org.json.JSONObject? {
+    val raw = chatPrefs.getString(id, null) ?: return null
+
+    return try {
+        val conversation = org.json.JSONObject(raw)
+        currentConversationId = id
+        conversation
+    } catch (_: Exception) {
+        null
+    }
     }
 
     private fun toggleDrawer() {
