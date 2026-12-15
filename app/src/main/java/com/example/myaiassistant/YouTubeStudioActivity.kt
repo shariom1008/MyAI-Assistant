@@ -1050,6 +1050,46 @@ private fun createSyncedVideoItems(
     return syncedItems
 }
 
+private fun prepareMixedComposition(
+    selectedScenes: List<Scene>,
+    onReady: (Composition?, List<File>?) -> Unit
+) {
+    generateSelectedSceneAudio(selectedScenes) { audioFiles ->
+
+        if (audioFiles == null) {
+            runOnUiThread {
+                statusText.text =
+                    "Narration audio generation failed."
+                onReady(null, null)
+            }
+            return@generateSelectedSceneAudio
+        }
+
+        val videoItems = createSyncedVideoItems(
+            selectedScenes,
+            audioFiles
+        )
+
+        if (videoItems == null) {
+            runOnUiThread {
+                statusText.text =
+                    "Scene audio/video sync failed."
+                onReady(null, audioFiles)
+            }
+            return@generateSelectedSceneAudio
+        }
+
+        val composition = createMixedComposition(
+            videoItems,
+            audioFiles
+        )
+
+        runOnUiThread {
+            onReady(composition, audioFiles)
+        }
+    }
+}
+
 private fun createMixedComposition(
     videoItems: List<EditedMediaItem>,
     audioFiles: List<File>
