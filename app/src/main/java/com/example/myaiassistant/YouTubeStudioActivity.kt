@@ -797,8 +797,8 @@ private fun generateFullHdVideo() {
             .setRemoveAudio(true)
             .build()
     }
-val sequence = EditedMediaItemSequence.withVideoFrom(editedItems)
 
+val sequence = EditedMediaItemSequence(editedItems)
     val composition = Composition.Builder(sequence).build()
 
     val outputFile = File(
