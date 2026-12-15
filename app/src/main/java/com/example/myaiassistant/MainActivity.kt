@@ -546,43 +546,56 @@ val chatDate = java.text.SimpleDateFormat(
         }
         content.addView(signOut, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
     }
-    
+
     
 private fun showChatPage() {
+    window.setSoftInputMode(
+        android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+    )
+
     val overlay = createPageOverlay("AURIX CHAT")
     val content = overlay.second
 
     val chatArea = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(12), dp(12), dp(12), dp(12))
+        setPadding(dp(16), dp(12), dp(16), dp(12))
     }
 
     val scrollView = ScrollView(this).apply {
         isFillViewport = true
+        clipToPadding = false
         addView(chatArea)
     }
 
     val inputRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
+        gravity = Gravity.BOTTOM
+        setPadding(dp(12), dp(8), dp(12), dp(10))
+        setBackgroundColor(Color.rgb(24, 29, 40))
     }
 
     val input = EditText(this).apply {
-        hint = "Message AURIX..."
+        hint = "Message AURIX"
         setTextColor(Color.WHITE)
-        setHintTextColor(Color.LTGRAY)
+        setHintTextColor(Color.rgb(155, 160, 175))
         textSize = 15f
-        setSingleLine(true)
-        setPadding(dp(14), dp(10), dp(14), dp(10))
+        setSingleLine(false)
+        maxLines = 4
+        minLines = 1
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+        setPadding(dp(16), dp(12), dp(16), dp(12))
         background = roundedBackground(
-            Color.rgb(35, 42, 58),
-            Color.rgb(75, 95, 125)
+            Color.rgb(38, 43, 55),
+            Color.rgb(65, 73, 90)
         )
     }
 
     val send = TextView(this).apply {
-        text = "SEND"
-        textSize = 13f
+        text = "↑"
+        textSize = 25f
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
         background = roundedBackground(
@@ -592,51 +605,53 @@ private fun showChatPage() {
     }
 
     fun addMessage(role: String, message: String) {
-        val bubble = TextView(this@MainActivity).apply {
-            text = "$role\n$message"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setPadding(dp(12), dp(14), dp(12), dp(14))
-            background = roundedBackground(
-                if (role == "YOU") Color.rgb(35, 65, 95)
-                else Color.rgb(42, 48, 65),
-                if (role == "YOU") Color.rgb(70, 130, 190)
-                else Color.rgb(85, 105, 140)
+        val messageBlock = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(10), dp(2), dp(14))
+        }
+
+        val heading = TextView(this@MainActivity).apply {
+            text = if (role == "YOU") "You" else "AURIX"
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(
+                if (role == "YOU") Color.rgb(125, 185, 255)
+                else Color.rgb(125, 205, 170)
             )
         }
 
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            -2
-        ).apply {
-            bottomMargin = dp(10)
+        val body = TextView(this@MainActivity).apply {
+            text = message
+            textSize = 15f
+            setTextColor(Color.rgb(235, 237, 242))
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(0, dp(5), 0, 0)
+            setTextIsSelectable(true)
         }
 
-        chatArea.addView(bubble, params)
+        messageBlock.addView(heading)
+        messageBlock.addView(body)
+
+        chatArea.addView(
+            messageBlock,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(8)
+            }
+        )
+
         scrollView.post {
             scrollView.fullScroll(View.FOCUS_DOWN)
         }
     }
 
-    addMessage("AURIX", "Hello boss! AURIX Chat Mode is ready.")
-
-    send.setOnClickListener {
+    fun sendMessage() {
         val typedText = input.text.toString().trim()
 
-        if (typedText.isEmpty() || send.isEnabled.not()) {
-            return@setOnClickListener
-        }
+        if (typedText.isEmpty() || !send.isEnabled) return
 
         if (currentConversationId == null) {
             createNewConversation()
         }
-
-        addMessage("YOU", typedText)
-        saveConversationMessage("YOU", typedText)
-        input.text.clear()
-
-        send.isEnabled = false
-        send.text = "WAIT"
 
         val history = mutableListOf<Pair<String, String>>()
         val conversationId = currentConversationId
@@ -663,24 +678,46 @@ private fun showChatPage() {
             }
         }
 
+        addMessage("YOU", typedText)
+        saveConversationMessage("YOU", typedText)
+        input.text.clear()
+
+        send.isEnabled = false
+        send.text = "…"
+
         AurixAI.askChat(typedText, history) { answer ->
             addMessage("AURIX", answer)
             saveConversationMessage("AURIX", answer)
             send.isEnabled = true
-            send.text = "SEND"
+            send.text = "↑"
         }
     }
 
+    send.setOnClickListener {
+        sendMessage()
+    }
+
+    input.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+            sendMessage()
+            true
+        } else {
+            false
+        }
+    }
+
+    addMessage("AURIX", "Hello boss! AURIX Chat Mode is ready.")
+
     inputRow.addView(
         input,
-        LinearLayout.LayoutParams(0, dp(52), 1f)
+        LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginEnd = dp(8)
+        }
     )
 
     inputRow.addView(
         send,
-        LinearLayout.LayoutParams(dp(76), dp(52)).apply {
-            marginStart = dp(8)
-        }
+        LinearLayout.LayoutParams(dp(46), dp(46))
     )
 
     content.addView(
@@ -694,6 +731,9 @@ private fun showChatPage() {
     )
 }
 
+
+
+    
     private fun createPageOverlay(title: String): Pair<FrameLayout, LinearLayout> {
         root.findViewWithTag<View>("AURIX_PAGE")?.let { root.removeView(it) }
         val overlay = FrameLayout(this).apply {
