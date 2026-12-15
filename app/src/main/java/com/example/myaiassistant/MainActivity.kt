@@ -819,7 +819,7 @@ private fun createPageOverlay(
 
     val content = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(28), dp(18), dp(30))
+        setPadding(dp(18), dp(4), dp(18), dp(16))
     }
 
     if (scrollable) {
@@ -870,7 +870,7 @@ private fun createPageOverlay(
         textSize = 23f
         letterSpacing = 0.12f
         setTextColor(white)
-        setPadding(0, dp(10), 0, dp(8))
+        setPadding(0, dp(3), 0, dp(5))
     }
 
     content.addView(heading)
