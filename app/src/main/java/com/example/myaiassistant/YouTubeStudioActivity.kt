@@ -1218,8 +1218,6 @@ val videoSequence = EditedMediaItemSequence(editedItems)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .addListener(listener)
             .build()
-
-        transformer.start(composition, outputFile.absolutePath)
         
 prepareMixedComposition(selectedScenes) { mixedComposition, audioFiles ->
 
