@@ -679,7 +679,17 @@ private var currentConversationId: String? = null
         addDrawerItem("♫","Music"){drawer.visibility=View.GONE;openUrl("https://music.youtube.com")}
         addDrawerItem("▦","Apps"){drawer.visibility=View.GONE;performAppsAction()}
         addDrawerItem("•••","More Apps"){drawer.visibility=View.GONE;performAppsAction()}
-        addDrawerItem("+","New Conversation"){historyPrefs.edit().clear().apply();drawer.visibility=View.GONE;navigate("Home")}
+        addDrawerItem("+", "New Conversation") {
+    createNewConversation()
+    aurixUi.conversationBox.removeAllViews()
+
+    val welcome = "Hello boss! Nayi conversation shuru karein?"
+    aurixUi.addAurixMessage(welcome)
+    saveConversationMessage("AURIX", welcome)
+
+    drawer.visibility = View.GONE
+    navigate("Home")
+}
         addDrawerItem("⚙","Settings"){drawer.visibility=View.GONE;navigate("Settings")}
         drawer.addView(View(this),LinearLayout.LayoutParams(1,0,1f))
         val account=FirebaseAuth.getInstance().currentUser
