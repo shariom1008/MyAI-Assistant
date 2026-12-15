@@ -152,6 +152,15 @@ private var narrationVolume = 1.0f
         page.addView(generate, matchWrap().apply { bottomMargin = dp(18) })
 
         addSection(page, "2  •  EDIT YOUR HINDI SCRIPT")
+        val clearScriptButton = actionButton("🗑 CLEAR SCRIPT") {
+    scriptInput.text.clear()
+    prefs.edit().remove("draft_script").apply()
+}
+
+page.addView(
+    clearScriptButton,
+    matchWrap().apply { bottomMargin = dp(8) }
+)
         scriptInput = EditText(this).apply {
             hint = "Your Hindi narration will appear here..."
             setHintTextColor(Color.rgb(115, 139, 170))
