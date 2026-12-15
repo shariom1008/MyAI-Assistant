@@ -928,7 +928,6 @@ private fun generateFullHdVideo() {
             .build()
     }
 
-val sequence = EditedMediaItemSequence(editedItems)
 val videoSequence = EditedMediaItemSequence(editedItems)
     val composition = Composition.Builder(videoSequence).build()
 
