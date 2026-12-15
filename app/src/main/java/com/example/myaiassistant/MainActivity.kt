@@ -567,17 +567,21 @@ private fun showChatPage() {
         addView(chatArea)
     }
 
+    
     val inputRow = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.BOTTOM
-        setPadding(dp(12), dp(8), dp(12), dp(10))
-        setBackgroundColor(Color.rgb(24, 29, 40))
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(9), dp(10), dp(9))
+        background = roundedBackground(
+            Color.rgb(23, 35, 53),
+            Color.rgb(54, 83, 112)
+        )
+        elevation = dp(3).toFloat()
     }
 
     val input = EditText(this).apply {
-        hint = "Message AURIX"
+        hint = "Message AURIX..."
         setTextColor(Color.WHITE)
-        setHintTextColor(Color.rgb(155, 160, 175))
+        setHintTextColor(Color.rgb(145, 165, 190))
         textSize = 15f
         setSingleLine(false)
         maxLines = 4
@@ -586,24 +590,40 @@ private fun showChatPage() {
             android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
             android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-        background = roundedBackground(
-            Color.rgb(38, 43, 55),
-            Color.rgb(65, 73, 90)
-        )
+        setPadding(dp(2), dp(5), dp(2), dp(5))
+        background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
     }
+
+    val actionRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    fun composerIcon(symbol: String): TextView {
+        return TextView(this).apply {
+            text = symbol
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(205, 220, 238))
+            isClickable = true
+            isFocusable = true
+        }
+    }
+
+    val attach = composerIcon("+")
+    val mic = composerIcon("🎙")
 
     val send = TextView(this).apply {
         text = "↑"
-        textSize = 25f
+        textSize = 23f
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
-        background = roundedBackground(
-            Color.rgb(30, 110, 190),
-            Color.rgb(80, 170, 255)
-        )
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(24, 137, 210))
+            shape = GradientDrawable.OVAL
+        }
     }
-
+    
     fun addMessage(role: String, message: String) {
         val messageBlock = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
