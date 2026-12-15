@@ -76,6 +76,7 @@ private var currentConversationId: String? = null
             override fun onMore() { showMoreApps() }
             override fun onHome() { navigate("Home") }
             override fun onHistory() { navigate("History") }
+            override fun onChat() { navigate("Chat") }
             override fun onAurix() { navigate("AURIX") }
             override fun onShortcuts() { navigate("Shortcuts") }
             override fun onSettings() { navigate("Settings") }
