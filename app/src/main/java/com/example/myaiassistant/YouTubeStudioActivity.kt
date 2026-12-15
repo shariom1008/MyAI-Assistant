@@ -977,6 +977,22 @@ private fun getAudioDurationMs(audioFile: File): Long {
     }
 }
 
+private fun createMixedComposition(
+    videoItems: List<EditedMediaItem>,
+    audioFiles: List<File>
+): Composition {
+
+    val videoSequence =
+        EditedMediaItemSequence(videoItems)
+
+    val narrationSequence =
+        createNarrationSequence(audioFiles)
+
+    return Composition.Builder(
+        listOf(videoSequence, narrationSequence)
+    ).build()
+}
+
 private fun generateFullHdVideo() {
 
     val selectedScenes = scenes.filter {
