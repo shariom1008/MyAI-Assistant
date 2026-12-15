@@ -39,6 +39,7 @@ import androidx.media3.common.MimeTypes
 import android.net.Uri
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ExportException
+import android.widget.SeekBar
 
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
@@ -198,6 +199,53 @@ page.addView(
 )
 
 page.addView(sceneContainer, matchWrap())
+addSection(page, "AUDIO MIXER")
+
+page.addView(TextView(this).apply {
+    text = "🎬 Original Video Audio"
+    textSize = 14f
+    setTextColor(Color.WHITE)
+}, matchWrap())
+
+val videoVolumeSlider = SeekBar(this).apply {
+    max = 100
+    progress = (originalVideoVolume * 100).toInt()
+    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(
+            seekBar: SeekBar?,
+            progress: Int,
+            fromUser: Boolean
+        ) {
+            originalVideoVolume = progress / 100f
+        }
+        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+    })
+}
+page.addView(videoVolumeSlider, matchWrap())
+
+page.addView(TextView(this).apply {
+    text = "🎙 Script Narration Volume"
+    textSize = 14f
+    setTextColor(Color.WHITE)
+}, matchWrap())
+
+val narrationVolumeSlider = SeekBar(this).apply {
+    max = 100
+    progress = (narrationVolume * 100).toInt()
+    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(
+            seekBar: SeekBar?,
+            progress: Int,
+            fromUser: Boolean
+        ) {
+            narrationVolume = progress / 100f
+        }
+        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+    })
+}
+page.addView(narrationVolumeSlider, matchWrap())
 page.addView(
     actionButton("🎬 GENERATE FULL HD VIDEO") {
         generateFullHdVideo()
