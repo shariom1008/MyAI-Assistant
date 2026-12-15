@@ -1479,10 +1479,20 @@ private fun startNewScript() {
     }
 
     override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
-        super.onDestroy()
+    videoPreviewPlayer?.release()
+    videoPreviewPlayer = null
+
+    narrationPreviewPlayer?.release()
+    narrationPreviewPlayer = null
+
+    previewPlayerView?.player = null
+    previewPlayerView = null
+
+    tts?.stop()
+    tts?.shutdown()
+    tts = null
+
+    super.onDestroy()
     }
 
     private fun addSection(parent: LinearLayout, label: String) {
