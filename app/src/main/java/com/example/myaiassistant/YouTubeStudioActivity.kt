@@ -1220,6 +1220,24 @@ val videoSequence = EditedMediaItemSequence(editedItems)
             .build()
 
         transformer.start(composition, outputFile.absolutePath)
+        
+prepareMixedComposition(selectedScenes) { mixedComposition, audioFiles ->
+
+    if (mixedComposition == null) {
+        statusText.text = "Audio/Video preparation failed."
+        return@prepareMixedComposition
+    }
+
+    try {
+        transformer.start(
+            mixedComposition,
+            outputFile.absolutePath
+        )
+    } catch (e: Exception) {
+        statusText.text = "Export error: ${e.message}"
+    }
+}
+
 
     } catch (e: Exception) {
         statusText.text = "Export error: ${e.message}"
