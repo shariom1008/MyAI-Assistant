@@ -835,8 +835,12 @@ private fun generateSceneAudio(
         onComplete(null)
         return
     }
-
-    val narration = scenes[index].narration.trim()
+val narration = scenes[index].narration
+    .replace(Regex("""\*\*(.*?)\*\*"""), "$1")
+    .replace(Regex("""\*(.*?)\*"""), "$1")
+    .replace(Regex("""(?m)^#{1,6}\s*"""), "")
+    .replace(Regex("""[`_~]"""), "")
+    .trim()
 
     if (narration.isBlank()) {
         onComplete(null)
