@@ -249,6 +249,27 @@ val narrationVolumeSlider = SeekBar(this).apply {
         override fun onStopTrackingTouch(seekBar: SeekBar?) {}
     })
 }
+@UnstableApi
+private fun createVolumeEffects(volume: Float): Effects {
+    val processor = ChannelMixingAudioProcessor()
+
+    processor.putChannelMixingMatrix(
+        ChannelMixingMatrix
+            .createForConstantGain(1, 1)
+            .scaleBy(volume)
+    )
+
+    processor.putChannelMixingMatrix(
+        ChannelMixingMatrix
+            .createForConstantGain(2, 2)
+            .scaleBy(volume)
+    )
+
+    return Effects(
+        listOf(processor),
+        emptyList()
+    )
+}
 page.addView(narrationVolumeSlider, matchWrap())
 page.addView(
     actionButton("🎬 GENERATE FULL HD VIDEO") {
