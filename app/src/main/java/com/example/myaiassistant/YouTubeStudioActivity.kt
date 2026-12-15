@@ -849,6 +849,7 @@ private fun generateFullHdVideo() {
     }
 
 val sequence = EditedMediaItemSequence(editedItems)
+val videoSequence = EditedMediaItemSequence(editedItems)
     val composition = Composition.Builder(sequence).build()
 
     val outputFile = File(
