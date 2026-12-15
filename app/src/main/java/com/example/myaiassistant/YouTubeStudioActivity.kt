@@ -73,6 +73,10 @@ private val sceneEditors = mutableListOf<Pair<EditText, EditText>>()
 private var pendingSceneIndex = -1
     private var originalVideoVolume = 0.25f
 private var narrationVolume = 1.0f
+    private var videoPreviewPlayer: ExoPlayer? = null
+private var narrationPreviewPlayer: ExoPlayer? = null
+private var previewPlayerView: PlayerView? = null
+private var previewAudioFiles: List<File>? = null
 
     private val prefs by lazy {
         getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
