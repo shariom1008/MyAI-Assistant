@@ -44,6 +44,8 @@ import android.media.MediaMetadataRetriever
 import androidx.media3.transformer.Effects
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
  * This screen creates and saves an editable Shorts script draft and can read
