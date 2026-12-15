@@ -243,6 +243,7 @@ private var currentConversationId: String? = null
         when (label) {
             "Home", "AURIX" -> closePageOverlay()
             "History" -> showHistoryPage()
+            "Chat" -> showChatPage()
             "Shortcuts" -> showShortcutsPage()
             "Settings" -> showSettingsPage()
         }
