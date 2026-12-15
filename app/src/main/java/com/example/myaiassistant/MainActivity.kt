@@ -553,7 +553,7 @@ private fun showChatPage() {
         android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
     )
 
-    val overlay = createPageOverlay("AURIX CHAT")
+    val overlay = createPageOverlay("AURIX CHAT", scrollable = false)
     val content = overlay.second
 
     val chatArea = LinearLayout(this).apply {
@@ -731,38 +731,92 @@ private fun showChatPage() {
     )
 }
 
+private fun createPageOverlay(
+    title: String,
+    scrollable: Boolean = true
+): Pair<FrameLayout, LinearLayout> {
 
-
-    
-    private fun createPageOverlay(title: String): Pair<FrameLayout, LinearLayout> {
-        root.findViewWithTag<View>("AURIX_PAGE")?.let { root.removeView(it) }
-        val overlay = FrameLayout(this).apply {
-            tag = "AURIX_PAGE"
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(bgTop, Color.rgb(1,5,18), bgBottom)
-            )
-        }
-        root.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        val scroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER }
-        overlay.addView(scroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18),dp(28),dp(18),dp(30))
-        }
-        scroll.addView(content)
-        val back = TextView(this).apply {
-            text = "‹   AURIX"; textSize = 14f; gravity = Gravity.CENTER_VERTICAL; setTextColor(cyan)
-            setOnClickListener { root.removeView(overlay); currentPage = "Home" }
-        }
-        content.addView(back, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
-        val heading = TextView(this).apply {
-            text = title; textSize = 23f; letterSpacing = 0.12f; setTextColor(white)
-            setPadding(0,dp(10),0,dp(8))
-        }
-        content.addView(heading)
-        return overlay to content
+    root.findViewWithTag<View>("AURIX_PAGE")?.let {
+        root.removeView(it)
     }
+
+    val overlay = FrameLayout(this).apply {
+        tag = "AURIX_PAGE"
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(bgTop, Color.rgb(1, 5, 18), bgBottom)
+        )
+    }
+
+    root.addView(
+        overlay,
+        FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+    )
+
+    val content = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(28), dp(18), dp(30))
+    }
+
+    if (scrollable) {
+        val scroll = ScrollView(this).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+
+        overlay.addView(
+            scroll,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        scroll.addView(content)
+    } else {
+        overlay.addView(
+            content,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    val back = TextView(this).apply {
+        text = "‹   AURIX"
+        textSize = 14f
+        gravity = Gravity.CENTER_VERTICAL
+        setTextColor(cyan)
+        setOnClickListener {
+            root.removeView(overlay)
+            currentPage = "Home"
+        }
+    }
+
+    content.addView(
+        back,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(48)
+        )
+    )
+
+    val heading = TextView(this).apply {
+        text = title
+        textSize = 23f
+        letterSpacing = 0.12f
+        setTextColor(white)
+        setPadding(0, dp(10), 0, dp(8))
+    }
+
+    content.addView(heading)
+
+    return overlay to content
+}
+
 
     private fun addShortcut(parent: LinearLayout, icon: String, title: String, description: String, action: () -> Unit) {
         val card = LinearLayout(this).apply {
