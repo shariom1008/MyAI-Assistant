@@ -951,52 +951,341 @@ private fun createPageOverlay(
         drawer.visibility=View.VISIBLE
     }
 
-    private fun createDrawer() {
-        drawer = LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(38),dp(16),dp(24))
-            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(7,14,38),Color.rgb(18,7,39)))
-            elevation=dp(18).toFloat()
+    
+private fun createDrawer() {
+
+    drawer = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(24), dp(18), dp(20))
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(7, 13, 34),
+                Color.rgb(12, 15, 43),
+                Color.rgb(17, 10, 39)
+            )
+        ).apply {
+            cornerRadii = floatArrayOf(
+                0f, 0f,
+                dp(24).toFloat(), dp(24).toFloat(),
+                dp(24).toFloat(), dp(24).toFloat(),
+                0f, 0f
+            )
+            setStroke(dp(1), Color.rgb(43, 65, 105))
         }
-        root.addView(drawer,FrameLayout.LayoutParams(dp(310),FrameLayout.LayoutParams.MATCH_PARENT))
+
+        elevation = dp(22).toFloat()
+    }
+
+    root.addView(
+        drawer,
+        FrameLayout.LayoutParams(
+            dp(310),
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            Gravity.START
+        )
+    )
+
+    // PREMIUM HEADER
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(12), dp(12), dp(8), dp(12))
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(17, 35, 70),
+                Color.rgb(29, 22, 65)
+            )
+        ).apply {
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.rgb(50, 83, 130))
+        }
+    }
+
+    val orb = TextView(this).apply {
+        text = "A"
+        textSize = 25f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(20, 175, 255),
+                Color.rgb(95, 75, 230)
+            )
+        ).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dp(2), Color.rgb(110, 205, 255))
+        }
+
+        elevation = dp(5).toFloat()
+    }
+
+    header.addView(
+        orb,
+        LinearLayout.LayoutParams(dp(46), dp(46))
+    )
+
+    val brand = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(11), 0, 0, 0)
+    }
+
+    brand.addView(TextView(this).apply {
+        text = "A U R I X"
+        textSize = 20f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(Color.WHITE)
+        letterSpacing = 0.10f
+    })
+
+    brand.addView(TextView(this).apply {
+        text = "INTELLIGENCE CORE"
+        textSize = 8f
+        letterSpacing = 0.16f
+        setTextColor(Color.rgb(105, 195, 255))
+    })
+
+    brand.addView(TextView(this).apply {
+        text = "●  PERSONAL AI ASSISTANT"
+        textSize = 8f
+        setTextColor(Color.rgb(75, 220, 155))
+        setPadding(0, dp(5), 0, 0)
+    })
+
+    header.addView(
+        brand,
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
+
+    header.addView(TextView(this).apply {
+        text = "×"
+        textSize = 27f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(180, 195, 220))
+
+        setOnClickListener {
+            drawer.visibility = View.GONE
+        }
+    }, LinearLayout.LayoutParams(dp(34), dp(42)))
+
+    drawer.addView(
+        header,
+        LinearLayout.LayoutParams(-1, dp(82))
+    )
+
+    // SECTION TITLE
+    fun addSectionTitle(title: String) {
         drawer.addView(TextView(this).apply {
-            text="×"; textSize=30f; gravity=Gravity.RIGHT; setTextColor(white)
-            setOnClickListener { drawer.visibility=View.GONE }
-        },LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(45)))
-        drawer.addView(TextView(this).apply { text="A U R I X"; textSize=27f; setTextColor(white) })
-        drawer.addView(TextView(this).apply { text="INTELLIGENCE CORE"; textSize=8f; letterSpacing=0.16f; setTextColor(cyan); setPadding(0,dp(4),0,dp(24)) })
-        addDrawerItem("⌂","Home"){drawer.visibility=View.GONE;navigate("Home")}
-        addDrawerItem("◷","History"){drawer.visibility=View.GONE;navigate("History")}
-        addDrawerItem("✦","Shortcuts"){drawer.visibility=View.GONE;navigate("Shortcuts")}
-        addDrawerItem("▶","AI YouTube Studio"){
-            drawer.visibility=View.GONE
-            startActivity(Intent(this, YouTubeStudioActivity::class.java))
+            text = title
+            textSize = 9f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.16f
+            setTextColor(Color.rgb(110, 150, 195))
+            setPadding(dp(8), dp(18), 0, dp(7))
+        })
+    }
+
+    // DIVIDER
+    fun addDrawerDivider() {
+        drawer.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(35, 49, 78))
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(1)
+        ).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(4)
+        })
+    }
+
+    // MAIN NAVIGATION
+    addSectionTitle("WORKSPACE")
+
+    addDrawerItem("⌂", "Home") {
+        drawer.visibility = View.GONE
+        navigate("Home")
+    }
+
+    addDrawerItem("◷", "History") {
+        drawer.visibility = View.GONE
+        navigate("History")
+    }
+
+    addDrawerItem("✦", "Shortcuts") {
+        drawer.visibility = View.GONE
+        navigate("Shortcuts")
+    }
+
+    addDrawerDivider()
+
+    // AI TOOLS
+    addSectionTitle("AI EXPERIENCE")
+
+    addDrawerItem("▶", "AI YouTube Studio") {
+        drawer.visibility = View.GONE
+        startActivity(Intent(this, YouTubeStudioActivity::class.java))
+    }
+
+    addDrawerItem("♫", "Music") {
+        drawer.visibility = View.GONE
+        openUrl("https://music.youtube.com")
+    }
+
+    addDrawerItem("▦", "Apps") {
+        drawer.visibility = View.GONE
+        performAppsAction()
+    }
+
+    addDrawerItem("•••", "More Apps") {
+        drawer.visibility = View.GONE
+        performAppsAction()
+    }
+
+    addDrawerDivider()
+
+    // PERSONAL SPACE
+    addSectionTitle("PERSONAL SPACE")
+
+    addDrawerItem("+", "New Conversation") {
+        createNewConversation()
+        aurixUi.conversationBox.removeAllViews()
+
+        val welcome = "Hello boss! Nayi conversation shuru karein?"
+        aurixUi.addAurixMessage(welcome)
+        saveConversationMessage("AURIX", welcome)
+
+        drawer.visibility = View.GONE
+        navigate("Home")
+    }
+
+    addDrawerItem("⚙", "Settings") {
+        drawer.visibility = View.GONE
+        navigate("Settings")
+    }
+
+    // FLEXIBLE SPACE
+    drawer.addView(
+        View(this),
+        LinearLayout.LayoutParams(1, 0, 1f)
+    )
+
+    // ACCOUNT FOOTER
+    val account = FirebaseAuth.getInstance().currentUser
+
+    val footer = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(17, 32, 59),
+                Color.rgb(29, 22, 55)
+            )
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(43, 65, 100))
         }
-        addDrawerItem("♫","Music"){drawer.visibility=View.GONE;openUrl("https://music.youtube.com")}
-        addDrawerItem("▦","Apps"){drawer.visibility=View.GONE;performAppsAction()}
-        addDrawerItem("•••","More Apps"){drawer.visibility=View.GONE;performAppsAction()}
-        addDrawerItem("+", "New Conversation") {
-    createNewConversation()
-    aurixUi.conversationBox.removeAllViews()
+    }
 
-    val welcome = "Hello boss! Nayi conversation shuru karein?"
-    aurixUi.addAurixMessage(welcome)
-    saveConversationMessage("AURIX", welcome)
+    footer.addView(TextView(this).apply {
+        text = "SIGNED IN ACCOUNT"
+        textSize = 8f
+        letterSpacing = 0.14f
+        setTextColor(Color.rgb(105, 195, 255))
+    })
 
-    drawer.visibility = View.GONE
-    navigate("Home")
+    footer.addView(TextView(this).apply {
+        text = account?.email ?: "Google account"
+        textSize = 10f
+        setTextColor(Color.WHITE)
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        setPadding(0, dp(6), 0, 0)
+    })
+
+    drawer.addView(
+        footer,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(66)
+        )
+    )
 }
-        addDrawerItem("⚙","Settings"){drawer.visibility=View.GONE;navigate("Settings")}
-        drawer.addView(View(this),LinearLayout.LayoutParams(1,0,1f))
-        val account=FirebaseAuth.getInstance().currentUser
-        drawer.addView(TextView(this).apply { text=account?.email ?: "Google account"; textSize=9f; setTextColor(muted) })
+
+private fun addDrawerItem(
+    icon: String,
+    label: String,
+    action: () -> Unit
+) {
+    val item = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(5), dp(3), dp(9), dp(3))
+
+        background = GradientDrawable().apply {
+            cornerRadius = dp(12).toFloat()
+        }
+
+        setOnClickListener {
+            action()
+        }
     }
 
-    private fun addDrawerItem(icon: String,label: String,action:()->Unit) {
-        val item=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(4),dp(4),dp(4),dp(4));setOnClickListener{action()} }
-        drawer.addView(item,LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(52)))
-        item.addView(TextView(this).apply{text=icon;textSize=19f;gravity=Gravity.CENTER;setTextColor(cyan)},LinearLayout.LayoutParams(dp(48),dp(48)))
-        item.addView(TextView(this).apply{text=label;textSize=12f;setTextColor(white)},LinearLayout.LayoutParams(0,dp(48),1f))
+    drawer.addView(
+        item,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(50)
+        ).apply {
+            bottomMargin = dp(3)
+        }
+    )
+
+    val iconBox = TextView(this).apply {
+        text = icon
+        textSize = 19f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(90, 205, 255))
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(20, 48, 83),
+                Color.rgb(35, 34, 78)
+            )
+        ).apply {
+            cornerRadius = dp(11).toFloat()
+            setStroke(dp(1), Color.rgb(47, 78, 120))
+        }
     }
+
+    item.addView(
+        iconBox,
+        LinearLayout.LayoutParams(dp(42), dp(42))
+    )
+
+    item.addView(TextView(this).apply {
+        text = label
+        textSize = 12f
+        setTextColor(Color.WHITE)
+        setPadding(dp(13), 0, 0, 0)
+    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+
+    item.addView(TextView(this).apply {
+        text = "›"
+        textSize = 22f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(90, 120, 165))
+    }, LinearLayout.LayoutParams(dp(22), dp(42)))
+}
+
 
     private fun performAppsAction() {
         try { startActivity(Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }) } catch (_: Exception) {}
