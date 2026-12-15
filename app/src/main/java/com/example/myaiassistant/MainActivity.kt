@@ -1109,6 +1109,11 @@ private fun createDrawer() {
     // AI TOOLS
     addSection("AI TOOLS")
 
+    addDrawerItem(menu, "✧", "AI Chat") {
+    drawer.visibility = View.GONE
+    navigate("Chat")
+    }
+
     addDrawerItem(menu, "▶", "AI YouTube Studio") {
         drawer.visibility = View.GONE
         startActivity(Intent(this, YouTubeStudioActivity::class.java))
@@ -1125,8 +1130,8 @@ private fun createDrawer() {
     }
 
     addDrawerItem(menu, "•••", "More Apps") {
-        drawer.visibility = View.GONE
-        performAppsAction()
+    drawer.visibility = View.GONE
+    showMoreApps()
     }
 
     addSectionDivider()
