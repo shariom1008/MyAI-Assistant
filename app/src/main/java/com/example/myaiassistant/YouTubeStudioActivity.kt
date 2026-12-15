@@ -959,6 +959,24 @@ private fun createNarrationSequence(
     return EditedMediaItemSequence(narrationItems)
 }
 
+private fun getAudioDurationMs(audioFile: File): Long {
+
+    val retriever = MediaMetadataRetriever()
+
+    return try {
+        retriever.setDataSource(audioFile.absolutePath)
+
+        retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_DURATION
+        )?.toLongOrNull() ?: 0L
+
+    } catch (e: Exception) {
+        0L
+    } finally {
+        retriever.release()
+    }
+}
+
 private fun generateFullHdVideo() {
 
     val selectedScenes = scenes.filter {
