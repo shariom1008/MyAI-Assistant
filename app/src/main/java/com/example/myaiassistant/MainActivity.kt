@@ -544,6 +544,24 @@ val chatDate = java.text.SimpleDateFormat(
         }
         content.addView(signOut, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
     }
+    private fun showChatPage() {
+    val overlay = createPageOverlay("AURIX CHAT")
+    val content = overlay.second
+
+    addSectionTitle(content, "CHAT MODE")
+
+    val message = TextView(this).apply {
+        text = "Hello boss! AURIX Chat Mode is ready."
+        textSize = 16f
+        setTextColor(Color.WHITE)
+        setPadding(dp(16), dp(20), dp(16), dp(20))
+    }
+
+    content.addView(
+        message,
+        LinearLayout.LayoutParams(-1, -2)
+    )
+    }
 
     private fun createPageOverlay(title: String): Pair<FrameLayout, LinearLayout> {
         root.findViewWithTag<View>("AURIX_PAGE")?.let { root.removeView(it) }
