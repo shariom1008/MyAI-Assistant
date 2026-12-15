@@ -556,7 +556,10 @@ private var chatRequestInProgress = false
 
         }.start()
     }
-    fun askChat(
+
+    
+
+fun askChat(
     question: String,
     history: List<Pair<String, String>>,
     callback: (String) -> Unit
@@ -576,7 +579,10 @@ private var chatRequestInProgress = false
 
     synchronized(this) {
         if (chatRequestInProgress) {
-            postResult("Boss, pehle chat response complete hone do.", callback)
+            postResult(
+                "Boss, pehle chat response complete hone do.",
+                callback
+            )
             return
         }
         chatRequestInProgress = true
@@ -585,7 +591,7 @@ private var chatRequestInProgress = false
     Thread {
         var connection: HttpURLConnection? = null
 
-        try {
+        val result = try {
             val historyText = history.takeLast(MAX_HISTORY)
                 .joinToString("\n") { item ->
                     "${item.first}: ${item.second}"
@@ -618,10 +624,18 @@ private var chatRequestInProgress = false
 
             connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
-            connection.connectTimeout = 15000
-            connection.readTimeout = 30000
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("Accept", "application/json")
+            connection.connectTimeout = 20000
+            connection.readTimeout = 60000
+
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json"
+            )
+            connection.setRequestProperty(
+                "Accept",
+                "application/json"
+            )
+
             connection.doOutput = true
 
             val requestBody = JSONObject().apply {
@@ -641,7 +655,10 @@ private var chatRequestInProgress = false
             }
 
             connection.outputStream.use {
-                it.write(requestBody.toString().toByteArray(Charsets.UTF_8))
+                it.write(
+                    requestBody.toString()
+                        .toByteArray(Charsets.UTF_8)
+                )
             }
 
             val responseCode = connection.responseCode
@@ -662,45 +679,91 @@ private var chatRequestInProgress = false
                     ?.trim()
 
                 if (answer.isNullOrBlank()) {
-                    postResult(
-                        "Boss, mujhe iska answer nahi mil paaya.",
-                        callback
-                    )
+                    "Boss, mujhe iska answer nahi mil paaya."
                 } else {
-                    postResult(cleanAIResponse(answer), callback)
-                }
-            } else {
-                val errorMessage = when (responseCode) {
-                    429 -> "Boss, AI request limit abhi full hai. Thodi der baad try karo."
-                    400 -> "Boss, chat request mein problem aa gayi."
-                    401, 403 -> "Boss, AI authorization mein problem hai."
-                    404 -> "Boss, AI model abhi available nahi hai."
-                    500, 502, 503, 504 -> "Boss, AI server abhi available nahi hai."
-                    else -> "Boss, chat request fail ho gayi."
+                    cleanAIResponse(answer)
                 }
 
-                postResult(errorMessage, callback)
+            } else {
+                val errorBody = try {
+                    connection.errorStream
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                        .orEmpty()
+                } catch (_: Exception) {
+                    ""
+                }
+
+                val apiMessage = try {
+                    JSONObject(errorBody)
+                        .optJSONObject("error")
+                        ?.optString("message")
+                        .orEmpty()
+                        .ifBlank { errorBody.take(300) }
+                } catch (_: Exception) {
+                    errorBody.take(300)
+                }
+
+                val baseMessage = when (responseCode) {
+                    429 ->
+                        "Boss, AI request limit abhi full hai. Thodi der baad try karo."
+
+                    400 ->
+                        "Boss, chat request mein problem aa gayi."
+
+                    401, 403 ->
+                        "Boss, AI authorization mein problem hai."
+
+                    404 ->
+                        "Boss, AI model ya endpoint available nahi hai."
+
+                    500, 502, 503, 504 ->
+                        "Boss, AI server abhi available nahi hai."
+
+                    else ->
+                        "Boss, chat request fail ho gayi."
+                }
+
+                if (apiMessage.isNotBlank()) {
+                    "$baseMessage\nHTTP $responseCode: $apiMessage"
+                } else {
+                    "$baseMessage\nHTTP $responseCode"
+                }
             }
 
-        } catch (e: Exception) {
-    android.util.Log.e("AURIX_CHAT", "Chat connection error", e)
+        } catch (e: java.net.SocketTimeoutException) {
+            android.util.Log.e(
+                "AURIX_CHAT",
+                "Chat request timed out",
+                e
+            )
 
-    postResult(
-        "Chat Error: ${e.javaClass.simpleName} - ${e.message}",
-        callback
-    )
+            "Boss, AI response aane mein zyada time lag raha hai. Please dobara try karo."
+
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "AURIX_CHAT",
+                "Chat connection error",
+                e
+            )
+
+            "Chat Error: ${e.javaClass.simpleName} - ${e.message ?: "Unknown error"}"
+
         } finally {
             try {
                 connection?.disconnect()
             } catch (_: Exception) {
             }
-
-            synchronized(this) {
-                chatRequestInProgress = false
-            }
         }
+
+        synchronized(this) {
+            chatRequestInProgress = false
+        }
+
+        postResult(result, callback)
+
     }.start()
-    }
+}
 
     private fun cleanAIResponse(
         response: String
