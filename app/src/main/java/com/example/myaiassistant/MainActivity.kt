@@ -725,20 +725,61 @@ private fun showChatPage() {
             false
         }
     }
+    
+    attach.setOnClickListener {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, 701)
+    }
+
+    mic.setOnClickListener {
+        startListeningOnce()
+    }
+    
 
     addMessage("AURIX", "Hello boss! AURIX Chat Mode is ready.")
 
+    
     inputRow.addView(
         input,
-        LinearLayout.LayoutParams(0, -2, 1f).apply {
-            marginEnd = dp(8)
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            -2
+        )
+    )
+
+    actionRow.addView(
+        attach,
+        LinearLayout.LayoutParams(dp(38), dp(36))
+    )
+
+    actionRow.addView(
+        View(this),
+        LinearLayout.LayoutParams(0, 1, 1f)
+    )
+
+    actionRow.addView(
+        mic,
+        LinearLayout.LayoutParams(dp(38), dp(36))
+    )
+
+    actionRow.addView(
+        send,
+        LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+            marginStart = dp(10)
         }
     )
 
     inputRow.addView(
-        send,
-        LinearLayout.LayoutParams(dp(46), dp(46))
+        actionRow,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(36)
+        )
     )
+
 
     content.addView(
         scrollView,
