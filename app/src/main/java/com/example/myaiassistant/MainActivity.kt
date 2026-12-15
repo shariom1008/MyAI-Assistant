@@ -1057,10 +1057,13 @@ private fun createDrawer() {
 )
 
     drawer.addView(
-        scrollView,
-        LinearLayout.LayoutParams(0, 0, 1f)
+    scrollView,
+    LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        0,
+        1f
     )
-
+)
     // SECTION LABEL
     fun addSection(title: String) {
         menu.addView(TextView(this).apply {
