@@ -546,21 +546,21 @@ val chatDate = java.text.SimpleDateFormat(
         }
         content.addView(signOut, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
     }
-    private fun showChatPage() {
+    
+    
+private fun showChatPage() {
     val overlay = createPageOverlay("AURIX CHAT")
     val content = overlay.second
+
     val chatArea = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(12), dp(12), dp(12), dp(12))
     }
 
-    val welcome = TextView(this).apply {
-        text = "Hello boss! AURIX Chat Mode is ready."
-        textSize = 16f
-        setTextColor(Color.WHITE)
-        setPadding(dp(12), dp(18), dp(12), dp(18))
+    val scrollView = ScrollView(this).apply {
+        isFillViewport = true
+        addView(chatArea)
     }
-    chatArea.addView(welcome)
 
     val inputRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -580,11 +580,6 @@ val chatDate = java.text.SimpleDateFormat(
         )
     }
 
-    inputRow.addView(
-        input,
-        LinearLayout.LayoutParams(0, dp(52), 1f)
-    )
-
     val send = TextView(this).apply {
         text = "SEND"
         textSize = 13f
@@ -594,24 +589,92 @@ val chatDate = java.text.SimpleDateFormat(
             Color.rgb(30, 110, 190),
             Color.rgb(80, 170, 255)
         )
-        setOnClickListener {
-            val typedText = input.text.toString().trim()
-            if (typedText.isNotEmpty()) {
-                val sent = TextView(this@MainActivity).apply {
-                    text = "YOU\n$typedText"
-                    textSize = 15f
-                    setTextColor(Color.WHITE)
-                    setPadding(dp(12), dp(14), dp(12), dp(14))
-                    background = roundedBackground(
-                        Color.rgb(35, 65, 95),
-                        Color.rgb(70, 130, 190)
-                    )
-                }
-                chatArea.addView(sent, 0)
-                input.text.clear()
-            }
+    }
+
+    fun addMessage(role: String, message: String) {
+        val bubble = TextView(this@MainActivity).apply {
+            text = "$role\n$message"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+            background = roundedBackground(
+                if (role == "YOU") Color.rgb(35, 65, 95)
+                else Color.rgb(42, 48, 65),
+                if (role == "YOU") Color.rgb(70, 130, 190)
+                else Color.rgb(85, 105, 140)
+            )
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            -2
+        ).apply {
+            bottomMargin = dp(10)
+        }
+
+        chatArea.addView(bubble, params)
+        scrollView.post {
+            scrollView.fullScroll(View.FOCUS_DOWN)
         }
     }
+
+    addMessage("AURIX", "Hello boss! AURIX Chat Mode is ready.")
+
+    send.setOnClickListener {
+        val typedText = input.text.toString().trim()
+
+        if (typedText.isEmpty() || send.isEnabled.not()) {
+            return@setOnClickListener
+        }
+
+        if (currentConversationId == null) {
+            createNewConversation()
+        }
+
+        addMessage("YOU", typedText)
+        saveConversationMessage("YOU", typedText)
+        input.text.clear()
+
+        send.isEnabled = false
+        send.text = "WAIT"
+
+        val history = mutableListOf<Pair<String, String>>()
+        val conversationId = currentConversationId
+        val stored = conversationId?.let {
+            chatPrefs.getString(it, null)
+        }
+
+        if (stored != null) {
+            val messages = org.json.JSONObject(stored)
+                .optJSONArray("messages")
+
+            if (messages != null) {
+                for (i in 0 until messages.length()) {
+                    val item = messages.optJSONObject(i) ?: continue
+                    val role = item.optString("role")
+                    val message = item.optString("text")
+
+                    if (role == "YOU") {
+                        history.add(Pair("User", message))
+                    } else if (role == "AURIX") {
+                        history.add(Pair("AURIX", message))
+                    }
+                }
+            }
+        }
+
+        AurixAI.askChat(typedText, history) { answer ->
+            addMessage("AURIX", answer)
+            saveConversationMessage("AURIX", answer)
+            send.isEnabled = true
+            send.text = "SEND"
+        }
+    }
+
+    inputRow.addView(
+        input,
+        LinearLayout.LayoutParams(0, dp(52), 1f)
+    )
 
     inputRow.addView(
         send,
@@ -621,7 +684,7 @@ val chatDate = java.text.SimpleDateFormat(
     )
 
     content.addView(
-        chatArea,
+        scrollView,
         LinearLayout.LayoutParams(-1, 0, 1f)
     )
 
@@ -629,7 +692,7 @@ val chatDate = java.text.SimpleDateFormat(
         inputRow,
         LinearLayout.LayoutParams(-1, -2)
     )
-    }
+}
 
     private fun createPageOverlay(title: String): Pair<FrameLayout, LinearLayout> {
         root.findViewWithTag<View>("AURIX_PAGE")?.let { root.removeView(it) }
