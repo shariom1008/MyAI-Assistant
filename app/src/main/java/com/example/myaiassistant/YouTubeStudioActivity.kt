@@ -974,6 +974,7 @@ private fun createVolumeEffects(volume: Float): Effects {
         emptyList()
     )
 }
+@OptIn(UnstableApi::class)
 private fun createNarrationSequence(
     audioFiles: List<File>
 ): EditedMediaItemSequence {
@@ -985,7 +986,8 @@ private fun createNarrationSequence(
         )
 
         EditedMediaItem.Builder(mediaItem)
-            .build()
+    .setEffects(createVolumeEffects(narrationVolume))
+    .build()
     }
 
     return EditedMediaItemSequence(narrationItems)
