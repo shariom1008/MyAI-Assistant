@@ -547,21 +547,86 @@ val chatDate = java.text.SimpleDateFormat(
     private fun showChatPage() {
     val overlay = createPageOverlay("AURIX CHAT")
     val content = overlay.second
+    val chatArea = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+    }
 
-    addSectionTitle(content, "CHAT MODE")
-
-    val message = TextView(this).apply {
+    val welcome = TextView(this).apply {
         text = "Hello boss! AURIX Chat Mode is ready."
         textSize = 16f
         setTextColor(Color.WHITE)
-        setPadding(dp(16), dp(20), dp(16), dp(20))
+        setPadding(dp(12), dp(18), dp(12), dp(18))
+    }
+    chatArea.addView(welcome)
+
+    val inputRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
 
+    val input = EditText(this).apply {
+        hint = "Message AURIX..."
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.LTGRAY)
+        textSize = 15f
+        singleLine = true
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = roundedBackground(
+            Color.rgb(35, 42, 58),
+            Color.rgb(75, 95, 125)
+        )
+    }
+
+    inputRow.addView(
+        input,
+        LinearLayout.LayoutParams(0, dp(52), 1f)
+    )
+
+    val send = TextView(this).apply {
+        text = "SEND"
+        textSize = 13f
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        background = roundedBackground(
+            Color.rgb(30, 110, 190),
+            Color.rgb(80, 170, 255)
+        )
+        setOnClickListener {
+            val typedText = input.text.toString().trim()
+            if (typedText.isNotEmpty()) {
+                val sent = TextView(this@MainActivity).apply {
+                    text = "YOU\n$typedText"
+                    textSize = 15f
+                    setTextColor(Color.WHITE)
+                    setPadding(dp(12), dp(14), dp(12), dp(14))
+                    background = roundedBackground(
+                        Color.rgb(35, 65, 95),
+                        Color.rgb(70, 130, 190)
+                    )
+                }
+                chatArea.addView(sent, 0)
+                input.text.clear()
+            }
+        }
+    }
+
+    inputRow.addView(
+        send,
+        LinearLayout.LayoutParams(dp(76), dp(52)).apply {
+            marginStart = dp(8)
+        }
+    )
+
     content.addView(
-        message,
+        chatArea,
+        LinearLayout.LayoutParams(-1, 0, 1f)
+    )
+
+    content.addView(
+        inputRow,
         LinearLayout.LayoutParams(-1, -2)
     )
-    }
 
     private fun createPageOverlay(title: String): Pair<FrameLayout, LinearLayout> {
         root.findViewWithTag<View>("AURIX_PAGE")?.let { root.removeView(it) }
