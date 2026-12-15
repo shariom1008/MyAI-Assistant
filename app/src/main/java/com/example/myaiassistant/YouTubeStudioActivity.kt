@@ -218,7 +218,21 @@ page.addView(
 
 page.addView(sceneContainer, matchWrap())
 addSection(page, "AUDIO MIXER")
+previewPlayerView = PlayerView(this).apply {
+    useController = false
+    player = null
+    setBackgroundColor(Color.BLACK)
+}
 
+page.addView(
+    previewPlayerView,
+    LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        dp(220)
+    ).apply {
+        bottomMargin = dp(12)
+    }
+)
 page.addView(TextView(this).apply {
     text = "🎬 Original Video Audio"
     textSize = 14f
