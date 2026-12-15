@@ -844,7 +844,7 @@ private fun generateFullHdVideo() {
         )
 
         EditedMediaItem.Builder(mediaItem)
-            .setRemoveAudio(true)
+            .setRemoveAudio(false)
             .build()
     }
 
