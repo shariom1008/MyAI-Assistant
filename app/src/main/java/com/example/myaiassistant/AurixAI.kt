@@ -683,10 +683,12 @@ private var chatRequestInProgress = false
             }
 
         } catch (e: Exception) {
-            postResult(
-                "Boss, AURIX Chat abhi connect nahi ho pa raha.",
-                callback
-            )
+    android.util.Log.e("AURIX_CHAT", "Chat connection error", e)
+
+    postResult(
+        "Chat Error: ${e.javaClass.simpleName} - ${e.message}",
+        callback
+    )
         } finally {
             try {
                 connection?.disconnect()
