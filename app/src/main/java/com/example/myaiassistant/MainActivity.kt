@@ -21,6 +21,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+import android.widget.EditText
+
 private data class AurixChatMessage(
     val role: String,
     val text: String,
