@@ -18,6 +18,8 @@ object AurixAI {
 
     @Volatile
     private var requestInProgress = false
+    @Volatile
+private var chatRequestInProgress = false
 
     private val API_KEY =
         BuildConfig.GEMINI_API_KEY
@@ -553,6 +555,149 @@ object AurixAI {
             )
 
         }.start()
+    }
+    fun askChat(
+    question: String,
+    history: List<Pair<String, String>>,
+    callback: (String) -> Unit
+) {
+    val cleanQuestion = question.trim()
+        .replace(Regex("\\s+"), " ")
+
+    if (cleanQuestion.isBlank()) {
+        postResult("Boss, message khaali hai.", callback)
+        return
+    }
+
+    if (API_KEY.isBlank()) {
+        postResult("Boss, AI configuration available nahi hai.", callback)
+        return
+    }
+
+    synchronized(this) {
+        if (chatRequestInProgress) {
+            postResult("Boss, pehle chat response complete hone do.", callback)
+            return
+        }
+        chatRequestInProgress = true
+    }
+
+    Thread {
+        var connection: HttpURLConnection? = null
+
+        try {
+            val historyText = history.takeLast(MAX_HISTORY)
+                .joinToString("\n") { item ->
+                    "${item.first}: ${item.second}"
+                }
+
+            val prompt = """
+                You are AURIX, a helpful personal AI assistant.
+
+                Be intelligent, friendly, natural and conversational.
+                Address the user as Boss occasionally, not in every sentence.
+                Match the language of the user's message.
+                For Hindi and Hinglish, use natural Roman Hindi.
+                Never use Devanagari Hindi.
+                Give useful explanations and detailed answers when needed.
+                Use headings and lists when they improve readability.
+                Never invent facts. Clearly mention uncertainty.
+
+                Previous chat:
+                ${historyText.ifBlank { "No previous conversation." }}
+
+                Current user message:
+                $cleanQuestion
+
+                Answer the current message directly.
+            """.trimIndent()
+
+            val url = URL(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=$API_KEY"
+            )
+
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 30000
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.doOutput = true
+
+            val requestBody = JSONObject().apply {
+                put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject().apply {
+                            put(
+                                "parts",
+                                JSONArray().put(
+                                    JSONObject().put("text", prompt)
+                                )
+                            )
+                        }
+                    )
+                )
+            }
+
+            connection.outputStream.use {
+                it.write(requestBody.toString().toByteArray(Charsets.UTF_8))
+            }
+
+            val responseCode = connection.responseCode
+
+            if (responseCode in 200..299) {
+                val responseText = connection.inputStream
+                    .bufferedReader()
+                    .use { it.readText() }
+
+                val response = JSONObject(responseText)
+
+                val answer = response.optJSONArray("candidates")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("content")
+                    ?.optJSONArray("parts")
+                    ?.optJSONObject(0)
+                    ?.optString("text")
+                    ?.trim()
+
+                if (answer.isNullOrBlank()) {
+                    postResult(
+                        "Boss, mujhe iska answer nahi mil paaya.",
+                        callback
+                    )
+                } else {
+                    postResult(cleanAIResponse(answer), callback)
+                }
+            } else {
+                val errorMessage = when (responseCode) {
+                    429 -> "Boss, AI request limit abhi full hai. Thodi der baad try karo."
+                    400 -> "Boss, chat request mein problem aa gayi."
+                    401, 403 -> "Boss, AI authorization mein problem hai."
+                    404 -> "Boss, AI model abhi available nahi hai."
+                    500, 502, 503, 504 -> "Boss, AI server abhi available nahi hai."
+                    else -> "Boss, chat request fail ho gayi."
+                }
+
+                postResult(errorMessage, callback)
+            }
+
+        } catch (e: Exception) {
+            postResult(
+                "Boss, AURIX Chat abhi connect nahi ho pa raha.",
+                callback
+            )
+        } finally {
+            try {
+                connection?.disconnect()
+            } catch (_: Exception) {
+            }
+
+            synchronized(this) {
+                chatRequestInProgress = false
+            }
+        }
+    }.start()
     }
 
     private fun cleanAIResponse(
