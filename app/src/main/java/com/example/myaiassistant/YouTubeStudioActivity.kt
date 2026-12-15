@@ -1075,8 +1075,9 @@ private fun createSyncedVideoItems(
 
             syncedItems.add(
                 EditedMediaItem.Builder(mediaItem)
-                    .setRemoveAudio(false)
-                    .build()
+    .setRemoveAudio(false)
+    .setEffects(createVolumeEffects(originalVideoVolume))
+    .build()
             )
 
             remaining -= clipDuration
