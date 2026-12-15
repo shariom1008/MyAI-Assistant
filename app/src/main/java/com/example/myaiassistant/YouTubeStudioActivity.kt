@@ -40,7 +40,7 @@ import android.net.Uri
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ExportException
 import android.widget.SeekBar
-
+import android.media.MediaMetadataRetriever
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
  * This screen creates and saves an editable Shorts script draft and can read
