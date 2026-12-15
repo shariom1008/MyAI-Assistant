@@ -995,6 +995,61 @@ private fun getVideoDurationMs(videoUri: String): Long {
     }
 }
 
+
+private fun createSyncedVideoItems(
+    selectedScenes: List<Scene>,
+    audioFiles: List<File>
+): List<EditedMediaItem>? {
+
+    if (selectedScenes.size != audioFiles.size) {
+        return null
+    }
+
+    val syncedItems = mutableListOf<EditedMediaItem>()
+
+    for (index in selectedScenes.indices) {
+
+        val scene = selectedScenes[index]
+        val videoUri = scene.clipUri ?: return null
+
+        val videoDuration = getVideoDurationMs(videoUri)
+        val audioDuration = getAudioDurationMs(audioFiles[index])
+
+        if (videoDuration <= 0L || audioDuration <= 0L) {
+            return null
+        }
+
+        var remaining = audioDuration
+
+        while (remaining > 0L) {
+
+            val clipDuration = minOf(
+                videoDuration,
+                remaining
+            )
+
+            val mediaItem = MediaItem.Builder()
+                .setUri(Uri.parse(videoUri))
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setEndPositionMs(clipDuration)
+                        .build()
+                )
+                .build()
+
+            syncedItems.add(
+                EditedMediaItem.Builder(mediaItem)
+                    .setRemoveAudio(false)
+                    .build()
+            )
+
+            remaining -= clipDuration
+        }
+    }
+
+    return syncedItems
+}
+
 private fun createMixedComposition(
     videoItems: List<EditedMediaItem>,
     audioFiles: List<File>
