@@ -461,10 +461,10 @@ private fun getCleanNarration(rawScript: String): String {
 
         if (insideVoiceover) {
             narration.appendLine(s)
-        } else if (!s.startsWith("**") &&
-                   !s.startsWith("विजुअल") &&
-                   !s.startsWith("Visual")) {
-            narration.appendLine(s)
+        } 
+        else if (!s.startsWith("विजुअल") &&
+         !s.startsWith("Visual")) {
+    narration.appendLine(s)
         }
     }
 return narration.toString()
