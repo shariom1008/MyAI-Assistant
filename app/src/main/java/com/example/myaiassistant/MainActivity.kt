@@ -458,7 +458,16 @@ private var currentConversationId: String? = null
         addShortcut(content, "♫", "MUSIC", "Open YouTube Music") { openUrl("https://music.youtube.com") }
         addShortcut(content, "⌕", "WEB SEARCH", "Open Google Search") { openUrl("https://www.google.com") }
         addShortcut(content, "☁", "WEATHER", "Open current weather") { openUrl("https://www.google.com/search?q=weather") }
-        addShortcut(content, "+", "NEW CONVERSATION", "Clear local conversation history") { historyPrefs.edit().clear().apply(); navigate("Home") }
+        addShortcut(content, "+", "NEW CONVERSATION", "Start a fresh conversation") {
+    createNewConversation()
+    aurixUi.conversationBox.removeAllViews()
+
+    val welcome = "Hello boss! Nayi conversation shuru karein?"
+    aurixUi.addAurixMessage(welcome)
+    saveConversationMessage("AURIX", welcome)
+
+    navigate("Home")
+        }
     }
 
     private fun showSettingsPage() {
