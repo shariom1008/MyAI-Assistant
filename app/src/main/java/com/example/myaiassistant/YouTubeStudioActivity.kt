@@ -65,6 +65,8 @@ data class Scene(
 private val scenes = mutableListOf<Scene>()
 private val sceneEditors = mutableListOf<Pair<EditText, EditText>>()
 private var pendingSceneIndex = -1
+    private var originalVideoVolume = 0.25f
+private var narrationVolume = 1.0f
 
     private val prefs by lazy {
         getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
