@@ -1129,11 +1129,11 @@ private fun createDrawer() {
     fun addSection(title: String) {
         menu.addView(TextView(this).apply {
             text = title
-            textSize = 9f
+            textSize = 10f
             letterSpacing = 0.15f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(105, 137, 162))
-            setPadding(dp(10), dp(18), 0, dp(7))
+            setTextColor(Color.rgb(125, 157, 181))
+            setPadding(dp(12), dp(18), 0, dp(7))
         })
     }
 
@@ -1239,16 +1239,16 @@ private fun createDrawer() {
 
     footer.addView(TextView(this).apply {
         text = account?.email ?: "Google account"
-        textSize = 11f
+        textSize = 12f
         setTextColor(Color.rgb(222, 232, 242))
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
-        setPadding(0, dp(7), 0, 0)
+        setPadding(0, dp(5), 0, 0)
     })
 
     drawer.addView(
         footer,
-        LinearLayout.LayoutParams(-1, dp(65))
+        LinearLayout.LayoutParams(-1, dp(72))
     )
 }
 
@@ -1265,7 +1265,7 @@ private fun addDrawerItem(
 
         background = GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
-            cornerRadius = dp(8).toFloat()
+            cornerRadius = dp(10).toFloat()
         }
 
         isClickable = true
@@ -1280,22 +1280,22 @@ private fun addDrawerItem(
         item,
         LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(50)
+            dp(46)
         )
     )
 
     item.addView(TextView(this).apply {
         text = icon
-        textSize = 19f
+        textSize = 20f
         gravity = Gravity.CENTER
         setTextColor(Color.rgb(125, 174, 195))
-    }, LinearLayout.LayoutParams(dp(34), dp(48)))
+    }, LinearLayout.LayoutParams(dp(38), dp(48)))
 
     item.addView(TextView(this).apply {
         text = label
-        textSize = 13f
+        textSize = 14f
         typeface = android.graphics.Typeface.create(
-            "sans-serif",
+            "sans-serif-medium",
             android.graphics.Typeface.NORMAL
         )
         setTextColor(Color.rgb(222, 231, 240))
@@ -1306,7 +1306,7 @@ private fun addDrawerItem(
         text = "›"
         textSize = 20f
         gravity = Gravity.CENTER
-        setTextColor(Color.rgb(90, 116, 140))
+        setTextColor(Color.rgb(115, 139, 160))
     }, LinearLayout.LayoutParams(dp(20), dp(48)))
 }
 
