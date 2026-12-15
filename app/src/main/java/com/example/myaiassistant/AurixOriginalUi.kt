@@ -113,6 +113,14 @@ class AurixOriginalUi(
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(80, 220, 150))
         }, LinearLayout.LayoutParams(-2, dp(40)))
+        header.addView(TextView(context).apply {
+    text = "◷"
+    textSize = 25f
+    gravity = Gravity.CENTER
+    setTextColor(Color.rgb(120, 200, 255))
+    contentDescription = "Chat History"
+    setOnClickListener { callbacks.onHistory() }
+}, LinearLayout.LayoutParams(dp(42), dp(48)))
 
         voiceButton = TextView(context).apply {
             text = "◉"
