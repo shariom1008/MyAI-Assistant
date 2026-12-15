@@ -416,56 +416,59 @@ val chatDate = java.text.SimpleDateFormat(
                 }
 
                 setOnLongClickListener {
-                    android.app.AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Delete conversation?")
-                        .setMessage(
-                            "This conversation will be permanently deleted."
-                        )
-                        .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("DELETE") { _, _ ->
-                            chatPrefs.edit().remove(id).apply()
+    val options = arrayOf("RENAME CHAT", "DELETE CHAT")
 
-                            if (currentConversationId == id) {
-                                currentConversationId = null
-                            }
+    android.app.AlertDialog.Builder(this@MainActivity)
+        .setTitle(title)
+        .setItems(options) { _, which ->
+
+            if (which == 0) {
+                val input = android.widget.EditText(this@MainActivity).apply {
+                    setText(title)
+                    setSelection(text.length)
+                    hint = "Enter chat name"
+                }
+
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Rename Conversation")
+                    .setView(input)
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("SAVE") { _, _ ->
+                        val newTitle = input.text.toString().trim()
+
+                        if (newTitle.isNotEmpty()) {
+                            chat.put("title", newTitle)
+
+                            chatPrefs.edit()
+                                .putString(id, chat.toString())
+                                .apply()
 
                             renderChats(searchBox.text.toString())
                         }
-                        .show()
+                    }
+                    .show()
 
-                    true
-                }
+            } else if (which == 1) {
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Delete conversation?")
+                    .setMessage("This conversation will be permanently deleted.")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("DELETE") { _, _ ->
+                        chatPrefs.edit().remove(id).apply()
+
+                        if (currentConversationId == id) {
+                            currentConversationId = null
+                        }
+
+                        renderChats(searchBox.text.toString())
+                    }
+                    .show()
             }
+        }
+        .show()
 
-            listContainer.addView(
-                item,
-                LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = dp(9)
+    true
                 }
-            )
-        }
-    }
-
-    renderChats("")
-
-    searchBox.addTextChangedListener(
-        object : android.text.TextWatcher {
-            override fun beforeTextChanged(
-                s: CharSequence?, start: Int, count: Int, after: Int
-            ) {}
-
-            override fun onTextChanged(
-                s: CharSequence?, start: Int, before: Int, count: Int
-            ) {
-                renderChats(s?.toString().orEmpty())
-            }
-
-            override fun afterTextChanged(
-                s: android.text.Editable?
-            ) {}
-        }
-    )
-}
             
     private fun showShortcutsPage() {
         val overlay = createPageOverlay("SHORTCUTS")
