@@ -902,6 +902,24 @@ private fun generateAllSceneAudio(
         )
     }
 }
+
+private fun createNarrationSequence(
+    audioFiles: List<File>
+): EditedMediaItemSequence {
+
+    val narrationItems = audioFiles.map { audioFile ->
+
+        val mediaItem = MediaItem.fromUri(
+            Uri.fromFile(audioFile)
+        )
+
+        EditedMediaItem.Builder(mediaItem)
+            .build()
+    }
+
+    return EditedMediaItemSequence(narrationItems)
+}
+
 private fun generateFullHdVideo() {
 
     val selectedScenes = scenes.filter {
