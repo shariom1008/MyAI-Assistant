@@ -82,4 +82,5 @@ dependencies {
      implementation("com.alphacephei:vosk-android:0.3.75@aar")
      implementation("net.java.dev.jna:jna:5.18.1@aar")
 implementation("androidx.media3:media3-transformer:1.4.1")
+implementation("androidx.media3:media3-exoplayer:1.4.1")
 }
