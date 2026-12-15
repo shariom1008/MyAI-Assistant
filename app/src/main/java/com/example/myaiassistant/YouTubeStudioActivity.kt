@@ -29,6 +29,16 @@ import android.os.ParcelFileDescriptor
 import java.net.HttpURLConnection
 import java.net.URL
 import android.content.Intent
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.Transformer
+import androidx.media3.common.MimeTypes
+import android.net.Uri
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ExportException
 
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
@@ -186,6 +196,15 @@ page.addView(
 )
 
 page.addView(sceneContainer, matchWrap())
+page.addView(
+    actionButton("🎬 GENERATE FULL HD VIDEO") {
+        generateFullHdVideo()
+    },
+    matchWrap().apply {
+        topMargin = dp(16)
+        bottomMargin = dp(18)
+    }
+)
 
         addSection(page, "3  •  PRODUCTION STATUS")
         statusText = TextView(this).apply {
@@ -751,6 +770,128 @@ private fun saveScenes() {
         Toast.makeText(this, "Load error: ${e.message}", Toast.LENGTH_LONG).show()
     }
 }
+
+@OptIn(UnstableApi::class)
+private fun generateFullHdVideo() {
+
+    val selectedScenes = scenes.filter {
+        !it.clipUri.isNullOrBlank()
+    }
+
+    if (selectedScenes.isEmpty()) {
+        Toast.makeText(
+            this,
+            "Pehle Gallery se video select karo",
+            Toast.LENGTH_LONG
+        ).show()
+        return
+    }
+
+    val editedItems = selectedScenes.map { scene ->
+
+        val mediaItem = MediaItem.fromUri(
+            Uri.parse(scene.clipUri!!)
+        )
+
+        EditedMediaItem.Builder(mediaItem)
+            .setRemoveAudio(true)
+            .build()
+    }
+val sequence = EditedMediaItemSequence.withVideoFrom(editedItems)
+
+    val composition = Composition.Builder(sequence).build()
+
+    val outputFile = File(
+        cacheDir,
+        "AURIX_Video_${System.currentTimeMillis()}.mp4"
+    )
+
+    statusText.text = "Video rendering started... Please wait."
+
+    val listener = object : Transformer.Listener {
+
+        override fun onCompleted(
+            composition: Composition,
+            exportResult: ExportResult
+        ) {
+            try {
+                val values = ContentValues().apply {
+                    put(
+                        MediaStore.MediaColumns.DISPLAY_NAME,
+                        outputFile.name
+                    )
+                    put(
+                        MediaStore.MediaColumns.MIME_TYPE,
+                        "video/mp4"
+                    )
+                    put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_MOVIES + "/AURIX"
+                    )
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                }
+
+                val uri = contentResolver.insert(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    values
+                ) ?: throw Exception("Video save failed")
+
+                contentResolver.openOutputStream(uri)?.use { output ->
+                    outputFile.inputStream().use { input ->
+                        input.copyTo(output)
+                    }
+                } ?: throw Exception("Cannot write video")
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val complete = ContentValues().apply {
+                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    }
+                    contentResolver.update(uri, complete, null, null)
+                }
+
+                outputFile.delete()
+
+                statusText.text =
+                    "Video exported successfully! Movies/AURIX"
+
+                Toast.makeText(
+                    this@YouTubeStudioActivity,
+                    "AURIX Video Ready!",
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } catch (e: Exception) {
+                statusText.text =
+                    "Video save error: ${e.message}"
+            }
+        }
+
+        override fun onError(
+            composition: Composition,
+            exportResult: ExportResult,
+            exportException: ExportException
+        ) {
+            statusText.text =
+                "Video rendering failed: ${exportException.message}"
+        }
+    }
+
+    try {
+        val transformer = Transformer.Builder(this)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .addListener(listener)
+            .build()
+
+        transformer.start(composition, outputFile.absolutePath)
+
+    } catch (e: Exception) {
+        statusText.text = "Export error: ${e.message}"
+    }
+}
+
 private fun startNewScript() {
     topicInput.text.clear()
     scriptInput.text.clear()
