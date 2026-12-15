@@ -41,6 +41,9 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ExportException
 import android.widget.SeekBar
 import android.media.MediaMetadataRetriever
+import androidx.media3.common.Effects
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
 /**
  * First offline-friendly AURIX YouTube Studio milestone.
  * This screen creates and saves an editable Shorts script draft and can read
@@ -946,17 +949,37 @@ private fun generateSelectedSceneAudio(
 }
 
 
+
+@OptIn(UnstableApi::class)
 private fun createNarrationSequence(
     audioFiles: List<File>
 ): EditedMediaItemSequence {
 
     val narrationItems = audioFiles.map { audioFile ->
 
+        val processor = ChannelMixingAudioProcessor()
+
+        val volume = narrationVolume.coerceIn(0f, 1f)
+
+        for (channels in 1..2) {
+            processor.putChannelMixingMatrix(
+                ChannelMixingMatrix
+                    .createForConstantGain(channels, channels)
+                    .scaleBy(volume)
+            )
+        }
+
+        val effects = Effects(
+            listOf(processor),
+            emptyList()
+        )
+
         val mediaItem = MediaItem.fromUri(
             Uri.fromFile(audioFile)
         )
 
         EditedMediaItem.Builder(mediaItem)
+            .setEffects(effects)
             .build()
     }
 
