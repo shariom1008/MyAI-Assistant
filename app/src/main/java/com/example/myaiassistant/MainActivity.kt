@@ -469,6 +469,37 @@ val chatDate = java.text.SimpleDateFormat(
 
     true
                 }
+                            }
+
+            listContainer.addView(
+                item,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(9)
+                }
+            )
+        }
+    }
+
+    renderChats("")
+
+    searchBox.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+                renderChats(s?.toString().orEmpty())
+            }
+
+            override fun afterTextChanged(
+                s: android.text.Editable?
+            ) {}
+        }
+    )
+    }
             
     private fun showShortcutsPage() {
         val overlay = createPageOverlay("SHORTCUTS")
