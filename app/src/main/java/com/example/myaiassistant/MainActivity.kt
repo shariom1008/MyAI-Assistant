@@ -356,6 +356,22 @@ private var currentConversationId: String? = null
             val title = chat.optString("title", "New Chat")
             val messages = chat.optJSONArray("messages")
             val count = messages?.length() ?: 0
+            val lastMessage = if (count > 0) {
+    messages?.optJSONObject(count - 1)
+        ?.optString("text", "")
+        .orEmpty()
+} else {
+    "No messages yet"
+}
+
+val preview = lastMessage.take(65)
+
+val chatDate = java.text.SimpleDateFormat(
+    "dd MMM yyyy, hh:mm a",
+    java.util.Locale.getDefault()
+).format(
+    java.util.Date(chat.optLong("updatedAt", 0L))
+)
 
             val item = TextView(this).apply {
                 text = "$title\n$count messages"
