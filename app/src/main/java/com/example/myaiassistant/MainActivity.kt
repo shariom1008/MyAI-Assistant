@@ -956,106 +956,59 @@ private fun createDrawer() {
 
     drawer = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(24), dp(18), dp(20))
+        setPadding(dp(16), dp(22), dp(16), dp(16))
 
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(
-                Color.rgb(7, 13, 34),
-                Color.rgb(12, 15, 43),
-                Color.rgb(17, 10, 39)
-            )
-        ).apply {
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(8, 15, 27))
             cornerRadii = floatArrayOf(
                 0f, 0f,
-                dp(24).toFloat(), dp(24).toFloat(),
-                dp(24).toFloat(), dp(24).toFloat(),
+                dp(18).toFloat(), dp(18).toFloat(),
+                dp(18).toFloat(), dp(18).toFloat(),
                 0f, 0f
             )
-            setStroke(dp(1), Color.rgb(43, 65, 105))
+            setStroke(dp(1), Color.rgb(35, 53, 72))
         }
 
-        elevation = dp(22).toFloat()
+        elevation = dp(16).toFloat()
     }
 
     root.addView(
         drawer,
         FrameLayout.LayoutParams(
-            dp(310),
+            dp(288),
             FrameLayout.LayoutParams.MATCH_PARENT,
             Gravity.START
         )
     )
 
-    // PREMIUM HEADER
+    // HEADER
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12), dp(12), dp(8), dp(12))
-
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(
-                Color.rgb(17, 35, 70),
-                Color.rgb(29, 22, 65)
-            )
-        ).apply {
-            cornerRadius = dp(18).toFloat()
-            setStroke(dp(1), Color.rgb(50, 83, 130))
-        }
+        setPadding(dp(4), dp(4), dp(4), dp(16))
     }
-
-    val orb = TextView(this).apply {
-        text = "A"
-        textSize = 25f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(
-                Color.rgb(20, 175, 255),
-                Color.rgb(95, 75, 230)
-            )
-        ).apply {
-            shape = GradientDrawable.OVAL
-            setStroke(dp(2), Color.rgb(110, 205, 255))
-        }
-
-        elevation = dp(5).toFloat()
-    }
-
-    header.addView(
-        orb,
-        LinearLayout.LayoutParams(dp(46), dp(46))
-    )
 
     val brand = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(11), 0, 0, 0)
     }
 
     brand.addView(TextView(this).apply {
-        text = "A U R I X"
-        textSize = 20f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-        setTextColor(Color.WHITE)
-        letterSpacing = 0.10f
+        text = "AURIX"
+        textSize = 23f
+        letterSpacing = 0.16f
+        typeface = android.graphics.Typeface.create(
+            "sans-serif-medium",
+            android.graphics.Typeface.NORMAL
+        )
+        setTextColor(Color.rgb(239, 245, 252))
     })
 
     brand.addView(TextView(this).apply {
         text = "INTELLIGENCE CORE"
-        textSize = 8f
-        letterSpacing = 0.16f
-        setTextColor(Color.rgb(105, 195, 255))
-    })
-
-    brand.addView(TextView(this).apply {
-        text = "●  PERSONAL AI ASSISTANT"
-        textSize = 8f
-        setTextColor(Color.rgb(75, 220, 155))
-        setPadding(0, dp(5), 0, 0)
+        textSize = 9f
+        letterSpacing = 0.18f
+        setTextColor(Color.rgb(111, 151, 177))
+        setPadding(0, dp(3), 0, 0)
     })
 
     header.addView(
@@ -1067,17 +1020,226 @@ private fun createDrawer() {
         text = "×"
         textSize = 27f
         gravity = Gravity.CENTER
-        setTextColor(Color.rgb(180, 195, 220))
-
+        setTextColor(Color.rgb(165, 183, 200))
         setOnClickListener {
             drawer.visibility = View.GONE
         }
-    }, LinearLayout.LayoutParams(dp(34), dp(42)))
+    }, LinearLayout.LayoutParams(dp(42), dp(48)))
 
     drawer.addView(
         header,
-        LinearLayout.LayoutParams(-1, dp(82))
+        LinearLayout.LayoutParams(-1, dp(76))
     )
+
+    // SUBTLE HEADER DIVIDER
+    drawer.addView(View(this).apply {
+        setBackgroundColor(Color.rgb(35, 53, 72))
+    }, LinearLayout.LayoutParams(-1, dp(1)))
+
+    // SCROLLABLE MENU AREA
+    val scrollView = android.widget.ScrollView(this).apply {
+        isFillViewport = true
+        isVerticalScrollBarEnabled = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+    }
+
+    val menu = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dp(10), 0, dp(14))
+    }
+
+    scrollView.addView(
+        menu,
+        android.widget.ScrollView.LayoutParams(
+            android.widget.ScrollView.LayoutParams.MATCH_PARENT,
+            android.widget.ScrollView.LayoutParams.WRAP_CONTENT
+        )
+    )
+
+    drawer.addView(
+        scrollView,
+        LinearLayout.LayoutParams(0, 0, 1f)
+    )
+
+    // SECTION LABEL
+    fun addSection(title: String) {
+        menu.addView(TextView(this).apply {
+            text = title
+            textSize = 9f
+            letterSpacing = 0.15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(105, 137, 162))
+            setPadding(dp(10), dp(18), 0, dp(7))
+        })
+    }
+
+    // SECTION DIVIDER
+    fun addSectionDivider() {
+        menu.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(35, 49, 66))
+        }, LinearLayout.LayoutParams(-1, dp(1)).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(4)
+        })
+    }
+
+    // WORKSPACE
+    addSection("WORKSPACE")
+
+    addDrawerItem(menu, "⌂", "Home") {
+        drawer.visibility = View.GONE
+        navigate("Home")
+    }
+
+    addDrawerItem(menu, "◷", "History") {
+        drawer.visibility = View.GONE
+        navigate("History")
+    }
+
+    addDrawerItem(menu, "✧", "Shortcuts") {
+        drawer.visibility = View.GONE
+        navigate("Shortcuts")
+    }
+
+    addSectionDivider()
+
+    // AI TOOLS
+    addSection("AI TOOLS")
+
+    addDrawerItem(menu, "▶", "AI YouTube Studio") {
+        drawer.visibility = View.GONE
+        startActivity(Intent(this, YouTubeStudioActivity::class.java))
+    }
+
+    addDrawerItem(menu, "♫", "Music") {
+        drawer.visibility = View.GONE
+        openUrl("https://music.youtube.com")
+    }
+
+    addDrawerItem(menu, "▦", "Apps") {
+        drawer.visibility = View.GONE
+        performAppsAction()
+    }
+
+    addDrawerItem(menu, "•••", "More Apps") {
+        drawer.visibility = View.GONE
+        performAppsAction()
+    }
+
+    addSectionDivider()
+
+    // PERSONAL
+    addSection("PERSONAL")
+
+    addDrawerItem(menu, "+", "New Conversation") {
+        createNewConversation()
+        aurixUi.conversationBox.removeAllViews()
+
+        val welcome = "Hello boss! Nayi conversation shuru karein?"
+        aurixUi.addAurixMessage(welcome)
+        saveConversationMessage("AURIX", welcome)
+
+        drawer.visibility = View.GONE
+        navigate("Home")
+    }
+
+    addDrawerItem(menu, "⚙", "Settings") {
+        drawer.visibility = View.GONE
+        navigate("Settings")
+    }
+
+    // ACCOUNT FOOTER - FIXED AT BOTTOM
+    drawer.addView(View(this).apply {
+        setBackgroundColor(Color.rgb(35, 53, 72))
+    }, LinearLayout.LayoutParams(-1, dp(1)))
+
+    val account = FirebaseAuth.getInstance().currentUser
+
+    val footer = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(8), dp(14), dp(8), dp(4))
+    }
+
+    footer.addView(TextView(this).apply {
+        text = "SIGNED IN ACCOUNT"
+        textSize = 9f
+        letterSpacing = 0.13f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(Color.rgb(105, 151, 179))
+    })
+
+    footer.addView(TextView(this).apply {
+        text = account?.email ?: "Google account"
+        textSize = 11f
+        setTextColor(Color.rgb(222, 232, 242))
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        setPadding(0, dp(7), 0, 0)
+    })
+
+    drawer.addView(
+        footer,
+        LinearLayout.LayoutParams(-1, dp(65))
+    )
+}
+
+private fun addDrawerItem(
+    parent: LinearLayout,
+    icon: String,
+    label: String,
+    action: () -> Unit
+) {
+    val item = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(10), 0, dp(8), 0)
+
+        background = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = dp(8).toFloat()
+        }
+
+        isClickable = true
+        isFocusable = true
+
+        setOnClickListener {
+            action()
+        }
+    }
+
+    parent.addView(
+        item,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(50)
+        )
+    )
+
+    item.addView(TextView(this).apply {
+        text = icon
+        textSize = 19f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(125, 174, 195))
+    }, LinearLayout.LayoutParams(dp(34), dp(48)))
+
+    item.addView(TextView(this).apply {
+        text = label
+        textSize = 13f
+        typeface = android.graphics.Typeface.create(
+            "sans-serif",
+            android.graphics.Typeface.NORMAL
+        )
+        setTextColor(Color.rgb(222, 231, 240))
+        setPadding(dp(10), 0, 0, 0)
+    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+
+    item.addView(TextView(this).apply {
+        text = "›"
+        textSize = 20f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(90, 116, 140))
+    }, LinearLayout.LayoutParams(dp(20), dp(48)))
+}
 
     // SECTION TITLE
     fun addSectionTitle(title: String) {
