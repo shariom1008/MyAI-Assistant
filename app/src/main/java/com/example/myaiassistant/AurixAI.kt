@@ -171,7 +171,7 @@ private var chatRequestInProgress = false
 
                     val url =
                         URL(
-                            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=$API_KEY"
+                            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$API_KEY"
                         )
 
                     connection =
