@@ -218,6 +218,36 @@ page.addView(
 
 page.addView(sceneContainer, matchWrap())
 addSection(page, "AUDIO MIXER")
+val previewControls = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = android.view.Gravity.CENTER
+}
+
+previewControls.addView(
+    actionButton("▶ PLAY") {
+        initializePreviewPlayers()
+        startAudioMixerPreview()
+    },
+    LinearLayout.LayoutParams(0, dp(48), 1f)
+)
+
+previewControls.addView(
+    actionButton("⏸ PAUSE") {
+        videoPreviewPlayer?.pause()
+        narrationPreviewPlayer?.pause()
+    },
+    LinearLayout.LayoutParams(0, dp(48), 1f)
+)
+
+previewControls.addView(
+    actionButton("⏹ STOP") {
+        videoPreviewPlayer?.stop()
+        narrationPreviewPlayer?.stop()
+    },
+    LinearLayout.LayoutParams(0, dp(48), 1f)
+)
+
+page.addView(previewControls, matchWrap())
 previewPlayerView = PlayerView(this).apply {
     useController = false
     player = null
@@ -345,6 +375,107 @@ private fun initializePreviewPlayers() {
     }
 
     previewPlayerView?.player = videoPreviewPlayer
+}
+@OptIn(UnstableApi::class)
+private fun startAudioMixerPreview() {
+
+    val videoPlayer = videoPreviewPlayer ?: return
+    val narrationPlayer = narrationPreviewPlayer ?: return
+
+    // Paused preview ko resume karo
+    if (videoPlayer.mediaItemCount > 0 &&
+        videoPlayer.playbackState != ExoPlayer.STATE_IDLE
+    ) {
+        videoPlayer.play()
+        narrationPlayer.play()
+        return
+    }
+
+    val selectedScenes = scenes.filter {
+        !it.clipUri.isNullOrBlank()
+    }
+
+    if (selectedScenes.isEmpty()) {
+        Toast.makeText(
+            this,
+            "Pehle video clips select karo",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    previewAudioFiles = null
+
+    generateSelectedSceneAudio(selectedScenes) { audioFiles ->
+
+        runOnUiThread {
+
+            if (audioFiles == null ||
+                audioFiles.size != selectedScenes.size
+            ) {
+                Toast.makeText(
+                    this,
+                    "Narration audio generation failed",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@runOnUiThread
+            }
+
+            val videoItems = mutableListOf<MediaItem>()
+
+            for (index in selectedScenes.indices) {
+
+                val videoUri = selectedScenes[index].clipUri
+                    ?: return@runOnUiThread
+
+                val videoDuration = getVideoDurationMs(videoUri)
+                val audioDuration = getAudioDurationMs(audioFiles[index])
+
+                if (videoDuration <= 0L || audioDuration <= 0L) {
+                    return@runOnUiThread
+                }
+
+                var remaining = audioDuration
+
+                while (remaining > 0L) {
+
+                    val clipDuration = minOf(
+                        videoDuration,
+                        remaining
+                    )
+
+                    videoItems.add(
+                        MediaItem.Builder()
+                            .setUri(Uri.parse(videoUri))
+                            .setClippingConfiguration(
+                                MediaItem.ClippingConfiguration.Builder()
+                                    .setEndPositionMs(clipDuration)
+                                    .build()
+                            )
+                            .build()
+                    )
+
+                    remaining -= clipDuration
+                }
+            }
+
+            previewAudioFiles = audioFiles
+
+            videoPlayer.setMediaItems(videoItems)
+
+            narrationPlayer.setMediaItems(
+                audioFiles.map { file ->
+                    MediaItem.fromUri(Uri.fromFile(file))
+                }
+            )
+
+            videoPlayer.prepare()
+            narrationPlayer.prepare()
+
+            videoPlayer.play()
+            narrationPlayer.play()
+        }
+    }
 }
     private fun generateWithGemini(topic: String) {
     val apiKey = BuildConfig.GEMINI_API_KEY
