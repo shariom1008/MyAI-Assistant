@@ -251,7 +251,6 @@ private var currentConversationId: String? = null
         root.findViewWithTag<View>("AURIX_PAGE")?.let { root.removeView(it) }
         currentPage = "Home"
     }
-
     private fun showHistoryPage() {
     val overlay = createPageOverlay("HISTORY")
     val content = overlay.second
@@ -282,24 +281,24 @@ private var currentConversationId: String? = null
         text = "+   NEW CHAT"
         textSize = 13f
         gravity = Gravity.CENTER
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(Color.WHITE)
         background = roundedBackground(
             Color.rgb(20, 100, 155),
             Color.rgb(70, 200, 255)
         )
+
         setOnClickListener {
             createNewConversation()
+            aurixUi.conversationBox.removeAllViews()
 
-aurixUi.conversationBox.removeAllViews()
-aurixUi.addAurixMessage("Hello boss! Nayi conversation shuru karein?")
+            val welcome =
+                "Hello boss! Nayi conversation shuru karein?"
 
-saveConversationMessage(
-    "AURIX",
-    "Hello boss! Nayi conversation shuru karein?"
-)
+            aurixUi.addAurixMessage(welcome)
+            saveConversationMessage("AURIX", welcome)
 
-navigate("Home")
+            navigate("Home")
         }
     }
 
@@ -329,10 +328,11 @@ navigate("Home")
 
             if (messages != null) {
                 for (i in 0 until messages.length()) {
-                    if (messages.optJSONObject(i)
-                            ?.optString("text", "")
-                            ?.contains(query, true) == true
-                    ) {
+                    val messageText = messages.optJSONObject(i)
+                        ?.optString("text", "")
+                        .orEmpty()
+
+                    if (messageText.contains(query, true)) {
                         matched = true
                         break
                     }
@@ -362,48 +362,63 @@ navigate("Home")
                 textSize = 13f
                 setTextColor(Color.WHITE)
                 setPadding(dp(14), dp(14), dp(14), dp(14))
+
                 background = roundedBackground(
                     Color.rgb(14, 25, 48),
                     Color.rgb(40, 75, 110)
                 )
+
                 setOnClickListener {
-                  val conversation = loadConversation(id)
-    ?: return@setOnClickListener
+                    val conversation = loadConversation(id)
+                        ?: return@setOnClickListener
 
-aurixUi.conversationBox.removeAllViews()
+                    aurixUi.conversationBox.removeAllViews()
 
-val loadedMessages =
-    conversation.optJSONArray("messages")
+                    val loadedMessages =
+                        conversation.optJSONArray("messages")
 
-                        if (loadedMessages != null) {
-                            for (i in 0 until loadedMessages.length()) {
-                                val message = loadedMessages.optJSONObject(i)
-                                val role = message?.optString("role", "") ?: ""
-                                val text = message?.optString("text", "") ?: ""
+                    if (loadedMessages != null) {
+                        for (i in 0 until loadedMessages.length()) {
+                            val message =
+                                loadedMessages.optJSONObject(i)
 
-                                if (role == "YOU") {
-                                    aurixUi.addUserMessage(text)
-                                } else if (role == "AURIX") {
-                                    aurixUi.addAurixMessage(text)
-                                }
+                            val role =
+                                message?.optString("role", "").orEmpty()
+
+                            val text =
+                                message?.optString("text", "").orEmpty()
+
+                            if (role == "YOU") {
+                                aurixUi.addUserMessage(text)
+                            } else if (role == "AURIX") {
+                                aurixUi.addAurixMessage(text)
                             }
                         }
-
-                        navigate("Home")
                     }
+
+                    navigate("Home")
                 }
-            }
-            item.setOnLongClickListener {
-    android.app.AlertDialog.Builder(this)
-        .setTitle("Delete conversation?")
-        .setMessage("This conversation will be permanently deleted.")
-        .setNegativeButton("CANCEL", null)
-        .setPositiveButton("DELETE") { _, _ ->
-            chatPrefs.edit().remove(id).apply()
-            renderChats(searchBox.text.toString())
-        }
-        .show()
-    true
+
+                setOnLongClickListener {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Delete conversation?")
+                        .setMessage(
+                            "This conversation will be permanently deleted."
+                        )
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("DELETE") { _, _ ->
+                            chatPrefs.edit().remove(id).apply()
+
+                            if (currentConversationId == id) {
+                                currentConversationId = null
+                            }
+
+                            renderChats(searchBox.text.toString())
+                        }
+                        .show()
+
+                    true
+                }
             }
 
             listContainer.addView(
@@ -417,22 +432,25 @@ val loadedMessages =
 
     renderChats("")
 
-    searchBox.addTextChangedListener(object :
-        android.text.TextWatcher {
-        override fun beforeTextChanged(
-            s: CharSequence?, start: Int, count: Int, after: Int
-        ) {}
+    searchBox.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {}
 
-        override fun onTextChanged(
-            s: CharSequence?, start: Int, before: Int, count: Int
-        ) {
-            renderChats(s?.toString().orEmpty())
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+                renderChats(s?.toString().orEmpty())
+            }
+
+            override fun afterTextChanged(
+                s: android.text.Editable?
+            ) {}
         }
-
-        override fun afterTextChanged(s: android.text.Editable?) {}
-    })
-    }
-
+    )
+}
+            
     private fun showShortcutsPage() {
         val overlay = createPageOverlay("SHORTCUTS")
         val content = overlay.second
