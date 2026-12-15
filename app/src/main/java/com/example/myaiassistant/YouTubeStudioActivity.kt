@@ -273,6 +273,7 @@ val narrationVolumeSlider = SeekBar(this).apply {
             fromUser: Boolean
         ) {
             narrationVolume = progress / 100f
+            narrationPreviewPlayer?.volume = narrationVolume
         }
         override fun onStartTrackingTouch(seekBar: SeekBar?) {}
         override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -329,6 +330,22 @@ page.addView(
 आपको इनमें से कौन-सी बात सबसे ज्यादा हैरान करने वाली लगी? Comment में बताइए और ऐसी ही videos के लिए RAHASYA UNLIMITED को subscribe करें।
 
 NOTE: यह editable starter template है, researched/fact-checked final script नहीं।"""
+    @OptIn(UnstableApi::class)
+private fun initializePreviewPlayers() {
+    if (videoPreviewPlayer != null &&
+        narrationPreviewPlayer != null
+    ) return
+
+    videoPreviewPlayer = ExoPlayer.Builder(this).build().apply {
+        volume = originalVideoVolume
+    }
+
+    narrationPreviewPlayer = ExoPlayer.Builder(this).build().apply {
+        volume = narrationVolume
+    }
+
+    previewPlayerView?.player = videoPreviewPlayer
+}
     private fun generateWithGemini(topic: String) {
     val apiKey = BuildConfig.GEMINI_API_KEY
 
