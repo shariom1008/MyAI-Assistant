@@ -977,6 +977,24 @@ private fun getAudioDurationMs(audioFile: File): Long {
     }
 }
 
+private fun getVideoDurationMs(videoUri: String): Long {
+
+    val retriever = MediaMetadataRetriever()
+
+    return try {
+        retriever.setDataSource(this, Uri.parse(videoUri))
+
+        retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_DURATION
+        )?.toLongOrNull() ?: 0L
+
+    } catch (e: Exception) {
+        0L
+    } finally {
+        retriever.release()
+    }
+}
+
 private fun createMixedComposition(
     videoItems: List<EditedMediaItem>,
     audioFiles: List<File>
