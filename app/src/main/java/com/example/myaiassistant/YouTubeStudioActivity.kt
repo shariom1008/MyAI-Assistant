@@ -963,22 +963,7 @@ private fun createNarrationSequence(
     return EditedMediaItemSequence(narrationItems)
 }
 
-        val effects = Effects(
-            listOf(processor),
-            emptyList()
-        )
-
-        val mediaItem = MediaItem.fromUri(
-            Uri.fromFile(audioFile)
-        )
-
-        EditedMediaItem.Builder(mediaItem)
-            .setEffects(effects)
-            .build()
-    }
-
-    return EditedMediaItemSequence(narrationItems)
-}
+        
 
 private fun getAudioDurationMs(audioFile: File): Long {
 
