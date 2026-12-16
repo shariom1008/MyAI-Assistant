@@ -1226,21 +1226,21 @@ private fun createDrawer() {
 
     val footer = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(8), dp(14), dp(8), dp(4))
+        setPadding(dp(10), dp(12), dp(10), dp(4))
     }
 
     footer.addView(TextView(this).apply {
         text = "SIGNED IN ACCOUNT"
-        textSize = 9f
-        letterSpacing = 0.13f
+        textSize = 10f
+        letterSpacing = 0.16f
         typeface = android.graphics.Typeface.DEFAULT_BOLD
-        setTextColor(Color.rgb(105, 151, 179))
+        setTextColor(Color.rgb(125, 165, 190))
     })
 
     footer.addView(TextView(this).apply {
         text = account?.email ?: "Google account"
-        textSize = 12f
-        setTextColor(Color.rgb(222, 232, 242))
+        textSize = 13f
+        setTextColor(Color.rgb(235, 241, 248))
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
         setPadding(0, dp(5), 0, 0)
