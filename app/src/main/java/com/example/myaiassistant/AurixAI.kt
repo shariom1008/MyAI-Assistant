@@ -357,10 +357,6 @@ private var chatRequestInProgress = false
 
                     val responseCode =
                         connection.responseCode
-                    android.util.Log.d(
-    "AURIX_CHAT",
-    "HTTP Response: $responseCode | Time: ${System.currentTimeMillis() - requestStartTime} ms"
-)
 
                     if (
                         responseCode in 200..299
@@ -595,10 +591,6 @@ fun askChat(
     Thread {
         var connection: HttpURLConnection? = null
       
-        android.util.Log.d(
-    "AURIX_CHAT",
-    "HTTP Response: $responseCode | Time: ${System.currentTimeMillis() - requestStartTime} ms"
-)
         val result = try {
             val historyText = history.takeLast(MAX_HISTORY)
                 .joinToString("\n") { item ->
