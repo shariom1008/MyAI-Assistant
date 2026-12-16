@@ -67,32 +67,32 @@ class AurixWakeEngine(
         "arix", "auric", "aurrix", "aurixs", "aurek"
     )
 
-    fun start() {
-        if (running) return
-        running = true
-        loadModelAndStart()
-    }
+    
+fun start() {
+    if (running) return
 
-    fun stop() {
-        running = false
-        mode = Mode.IDLE
-        wakeLatched = false
-        commandDispatched = false
-        modelLoading = false
+    paused = false
+    running = true
+    loadModelAndStart()
+}
 
-        commandTimeoutRunnable?.let(handler::removeCallbacks)
-        restartRunnable?.let(handler::removeCallbacks)
-        commandTimeoutRunnable = null
-        restartRunnable = null
+fun stop() {
+    running = false
+    paused = false
+    mode = Mode.IDLE
+    wakeLatched = false
+    commandDispatched = false
+    modelLoading = false
 
-        stopSpeech()
-        callbacks.onListeningChanged(false, Mode.IDLE)
-    }
+    commandTimeoutRunnable?.let(handler::removeCallbacks)
+    restartRunnable?.let(handler::removeCallbacks)
+    commandTimeoutRunnable = null
+    restartRunnable = null
 
-    /**
-     * Temporarily pause passive recognition while AURIX is speaking
-     * or another audio operation owns the microphone.
-     */
+    stopSpeech()
+    callbacks.onListeningChanged(false, Mode.IDLE)
+}
+
 
      fun pause() {
     if (!running) return
