@@ -157,15 +157,21 @@ fun stop() {
                 MODEL_ASSET,
                 MODEL_DEST,
                 { loadedModel ->
-                    handler.post {
-                        modelLoading = false
-                        if (!running) {
-                            try { loadedModel.close() } catch (_: Exception) {}
-                            return@post
-                        }
-                        model = loadedModel
-                        startWakeListening()
-                    }
+                   handler.post {
+    modelLoading = false
+
+    if (!running) {
+        try { loadedModel.close() } catch (_: Exception) {}
+        return@post
+    }
+
+    model = loadedModel
+
+    if (paused) return@post
+
+    startWakeListening()
+                   }
+                    
                 },
                 { exception ->
                     handler.post {
