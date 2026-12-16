@@ -262,6 +262,9 @@ class AurixService :
         serviceDestroyed = false
         isRunning = true
         restarting = false
+        waitingForAIConfirmation = false
+pendingAICommand = ""
+aiRequestInProgress = false
 
         AurixMemoryBridge.initialize(this)
 
