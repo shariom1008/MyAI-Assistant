@@ -2558,29 +2558,6 @@ private fun speakOnce(
 
     } catch (_: Exception) {
     }
-
-    /**
-     * Resume passive wake listening after
-     * enough time for TTS to finish.
-     */
-    val resumeDelay =
-        (finalText.length * 55L)
-            .coerceIn(
-                1800L,
-                7000L
-            )
-
-    handler.postDelayed(
-        {
-            if (
-                isRunning &&
-                !serviceDestroyed
-            ) {
-                wakeEngine.resumeWakeListening()
-            }
-        },
-        resumeDelay
-    )
 }
 // =========================================================
 // AURIX RESPONSE LOCALIZATION
