@@ -1261,7 +1261,7 @@ private fun addDrawerItem(
     val item = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(10), 0, dp(8), 0)
+        setPadding(dp(10), 0, dp(12), 0)
 
         background = GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
@@ -1299,7 +1299,7 @@ private fun addDrawerItem(
             android.graphics.Typeface.NORMAL
         )
         setTextColor(Color.rgb(235, 241, 248))
-        setPadding(dp(10), 0, 0, 0)
+        setPadding(dp(8), 0, 0, 0)
     }, LinearLayout.LayoutParams(0, dp(46), 1f))
 
     item.addView(TextView(this).apply {
