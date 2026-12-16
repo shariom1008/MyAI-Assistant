@@ -177,14 +177,14 @@ fun stop() {
                     handler.post {
                         modelLoading = false
                         callbacks.onWakeError(-20)
-                        if (running) restartWakeListening(2000L)
+                        if (running && !paused) restartWakeListening(2000L)
                     }
                 }
             )
         } catch (_: Exception) {
             modelLoading = false
             callbacks.onWakeError(-20)
-            if (running) restartWakeListening(2000L)
+            if (running && !paused) restartWakeListening(2000L)
         }
     }
 
