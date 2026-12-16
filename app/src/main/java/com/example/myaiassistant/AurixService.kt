@@ -1622,12 +1622,10 @@ private fun askFinalAI(
             finalAnswer
         )
 
-        textToSpeech?.speak(
-            finalAnswer,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
-            "AURIX_AI"
-        )
+        speakWithWakeCoordination(
+    finalAnswer,
+    "AURIX_AI"
+)
 
         AurixMemoryBridge.saveTurn(
             this,
