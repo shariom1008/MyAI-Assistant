@@ -373,7 +373,7 @@ class AurixWakeEngine(
 
         val runnable = Runnable {
             restartRunnable = null
-            if (!running) return@Runnable
+            if (!running || paused) return@Runnable
             if (model == null) {
                 loadModelAndStart()
             } else {
