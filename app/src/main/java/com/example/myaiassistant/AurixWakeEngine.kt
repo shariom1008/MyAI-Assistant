@@ -118,7 +118,7 @@ class AurixWakeEngine(
      */
     fun resume() {
         if (!running) return
-
+        paused = false
         wakeLatched = false
         commandDispatched = false
         mode = Mode.IDLE
@@ -131,6 +131,7 @@ class AurixWakeEngine(
 
     fun resumeWakeListening() {
         if (!running) return
+        paused = false
         wakeLatched = false
         commandDispatched = false
         mode = Mode.IDLE
