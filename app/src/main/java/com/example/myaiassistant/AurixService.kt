@@ -539,8 +539,6 @@ override fun onStartCommand(
         }
     }, 900)
                     }
-                        sendStatus("READY")
-                    }
                     override fun onResults(results: Bundle?) {
                         listening = false
                         val text = results
