@@ -1265,7 +1265,7 @@ private fun addDrawerItem(
 
         background = GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
-            cornerRadius = dp(10).toFloat()
+            cornerRadius = dp(12).toFloat()
         }
 
         isClickable = true
@@ -1289,7 +1289,7 @@ private fun addDrawerItem(
         textSize = 20f
         gravity = Gravity.CENTER
         setTextColor(Color.rgb(125, 174, 195))
-    }, LinearLayout.LayoutParams(dp(38), dp(46)))
+    }, LinearLayout.LayoutParams(dp(36), dp(46)))
 
     item.addView(TextView(this).apply {
         text = label
@@ -1307,7 +1307,7 @@ private fun addDrawerItem(
         textSize = 20f
         gravity = Gravity.CENTER
         setTextColor(Color.rgb(115, 139, 160))
-    }, LinearLayout.LayoutParams(dp(20), dp(46)))
+    }, LinearLayout.LayoutParams(dp(18), dp(46)))
 }
 
     private fun performAppsAction() {
