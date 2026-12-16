@@ -659,49 +659,6 @@ if (waitingForAIConfirmation) {
 }
 
 
-    when (command) {
-
-        "yes",
-        "haan",
-        "ha",
-        "han" -> {
-
-            waitingForAIConfirmation = false
-
-            val aiCommand =
-                pendingAICommand
-
-            pendingAICommand = ""
-
-            if (aiCommand.isNotBlank()) {
-                askFinalAI(aiCommand)
-            }
-
-            return
-        }
-
-        "no",
-        "nahi",
-        "nahin",
-        "naa",
-        "na" -> {
-
-            waitingForAIConfirmation = false
-            pendingAICommand = ""
-
-            speakOnce(
-                "Theek hai Boss."
-            )
-
-            return
-        }
-
-        else -> {
-            return
-        }
-    }
-}
-
         
         // =========================================================
 // AURIX LOCAL PRIORITY COMMANDS
