@@ -1289,7 +1289,7 @@ private fun addDrawerItem(
         textSize = 20f
         gravity = Gravity.CENTER
         setTextColor(Color.rgb(125, 174, 195))
-    }, LinearLayout.LayoutParams(dp(38), dp(48)))
+    }, LinearLayout.LayoutParams(dp(38), dp(46)))
 
     item.addView(TextView(this).apply {
         text = label
@@ -1300,14 +1300,14 @@ private fun addDrawerItem(
         )
         setTextColor(Color.rgb(235, 241, 248))
         setPadding(dp(10), 0, 0, 0)
-    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+    }, LinearLayout.LayoutParams(0, dp(46), 1f))
 
     item.addView(TextView(this).apply {
         text = "›"
         textSize = 20f
         gravity = Gravity.CENTER
         setTextColor(Color.rgb(115, 139, 160))
-    }, LinearLayout.LayoutParams(dp(20), dp(48)))
+    }, LinearLayout.LayoutParams(dp(20), dp(46)))
 }
 
     private fun performAppsAction() {
