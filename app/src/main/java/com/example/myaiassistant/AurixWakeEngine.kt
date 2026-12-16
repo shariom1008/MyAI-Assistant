@@ -308,10 +308,17 @@ fun stop() {
         }
 
         if (mode == Mode.COMMAND && wakeLatched) {
-            val command = normalizeCommand(text)
-            if (command.isNotBlank()) {
-                dispatchCommandOnce(command)
-            }
+    val wakeCommand = extractWakeCommand(text)
+
+    val command = if (wakeCommand != null) {
+        wakeCommand
+    } else {
+        normalizeCommand(text)
+    }
+
+    if (command.isNotBlank()) {
+        dispatchCommandOnce(command)
+    }
         }
     }
 
