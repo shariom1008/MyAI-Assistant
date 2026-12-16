@@ -179,11 +179,25 @@ fun stop() {
                     
                 },
                 { exception ->
-                    handler.post {
-                        modelLoading = false
-                        callbacks.onWakeError(-20)
-                        if (running && !paused) restartWakeListening(2000L)
-                    }
+    handler.post {
+        modelLoading = false
+
+        val detail =
+            "${exception.javaClass.simpleName}: ${exception.message ?: "No message"}"
+
+        android.util.Log.e(
+            "AURIX_VOSK",
+            "MODEL LOAD FAILED: $detail",
+            exception
+        )
+
+        callbacks.onWakeErrorDetail(detail)
+        callbacks.onWakeError(-20)
+
+        if (running && !paused) {
+            restartWakeListening(2000L)
+        }
+    }
                 }
             )
         } catch (_: Exception) {
