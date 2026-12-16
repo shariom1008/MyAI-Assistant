@@ -558,9 +558,6 @@ override fun onStartCommand(
                             manualListenTransition = false
                             try { speechRecognizer?.cancel() } catch (_: Exception) { }
                             sendStatus("READY")
-                            handler.postDelayed({
-                                if (isRunning && !serviceDestroyed) wakeEngine.start()
-                            }, 900)
                         }, 300)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
