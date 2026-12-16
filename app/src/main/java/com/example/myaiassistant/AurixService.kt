@@ -333,7 +333,7 @@ override fun onStartCommand(
              * Passive wake recognition must stop
              * before manual recognition starts.
              */
-            wakeEngine.stop()
+            wakeEngine.pause()
 
             try {
                 speechRecognizer?.cancel()
