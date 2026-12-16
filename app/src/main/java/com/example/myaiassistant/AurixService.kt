@@ -614,6 +614,51 @@ override fun onStartCommand(
 
 if (waitingForAIConfirmation) {
 
+    val words = command
+        .replace(Regex("[^a-z0-9\\s]"), " ")
+        .trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+
+    val negativeWords = setOf(
+        "no", "nahi", "nahin", "naa", "na",
+        "cancel", "stop"
+    )
+
+    val positiveWords = setOf(
+        "yes", "yeah", "yep",
+        "haan", "han", "ha",
+        "bilkul", "sure", "okay", "ok"
+    )
+
+    if (words.any { it in negativeWords }) {
+
+        waitingForAIConfirmation = false
+        pendingAICommand = ""
+
+        speakOnce("Theek hai Boss.")
+        return
+    }
+
+    if (words.any { it in positiveWords }) {
+
+        waitingForAIConfirmation = false
+
+        val aiCommand = pendingAICommand
+        pendingAICommand = ""
+
+        if (aiCommand.isNotBlank()) {
+            askFinalAI(aiCommand)
+        }
+
+        return
+    }
+
+    speakOnce("Boss, please bolo yes ya no.")
+    return
+}
+
+
     when (command) {
 
         "yes",
