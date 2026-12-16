@@ -48,9 +48,10 @@ class AurixWakeEngine(
     private var model: Model? = null
     private var recognizer: Recognizer? = null
     private var speechService: SpeechService? = null
-
     private var running = false
+    private var paused = false
     private var modelLoading = false
+
     private var mode = Mode.IDLE
     private var wakeLatched = false
     private var commandDispatched = false
