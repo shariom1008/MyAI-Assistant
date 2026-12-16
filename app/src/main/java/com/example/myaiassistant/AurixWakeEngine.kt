@@ -368,7 +368,7 @@ fun stop() {
     }
 
     private fun restartWakeListening(delayMs: Long) {
-        if (!running) return
+        if (!running || paused) return
         restartRunnable?.let(handler::removeCallbacks)
 
         val runnable = Runnable {
