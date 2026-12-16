@@ -1294,6 +1294,7 @@ private fun addDrawerItem(
     item.addView(TextView(this).apply {
         text = label
         textSize = 14f
+        gravity = Gravity.CENTER_VERTICAL
         typeface = android.graphics.Typeface.create(
             "sans-serif-medium",
             android.graphics.Typeface.NORMAL
