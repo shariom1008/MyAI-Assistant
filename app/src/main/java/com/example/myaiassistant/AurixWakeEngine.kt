@@ -93,21 +93,25 @@ class AurixWakeEngine(
      * Temporarily pause passive recognition while AURIX is speaking
      * or another audio operation owns the microphone.
      */
-    fun pause() {
-        if (!running) return
 
-        commandTimeoutRunnable?.let(handler::removeCallbacks)
-        commandTimeoutRunnable = null
-        restartRunnable?.let(handler::removeCallbacks)
-        restartRunnable = null
+     fun pause() {
+    if (!running) return
 
-        wakeLatched = false
-        commandDispatched = false
-        mode = Mode.IDLE
+    paused = true
 
-        stopSpeech()
-        callbacks.onListeningChanged(false, Mode.IDLE)
-    }
+    commandTimeoutRunnable?.let(handler::removeCallbacks)
+    commandTimeoutRunnable = null
+
+    restartRunnable?.let(handler::removeCallbacks)
+    restartRunnable = null
+
+    wakeLatched = false
+    commandDispatched = false
+    mode = Mode.IDLE
+
+    stopSpeech()
+    callbacks.onListeningChanged(false, Mode.IDLE)
+     }
 
     /**
      * Resume passive wake recognition after a temporary pause.
