@@ -1046,7 +1046,7 @@ private fun createDrawer() {
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(4), dp(4), dp(4), dp(16))
+        setPadding(dp(4), dp(2), dp(4), dp(14))
     }
 
     val brand = LinearLayout(this).apply {
@@ -1055,19 +1055,19 @@ private fun createDrawer() {
 
     brand.addView(TextView(this).apply {
         text = "AURIX"
-        textSize = 23f
-        letterSpacing = 0.16f
+        textSize = 25f
+        letterSpacing = 0.18f
         typeface = android.graphics.Typeface.create(
-            "sans-serif-medium",
-            android.graphics.Typeface.NORMAL
-        )
+    "sans-serif",
+    android.graphics.Typeface.BOLD
+)
         setTextColor(Color.rgb(239, 245, 252))
     })
 
     brand.addView(TextView(this).apply {
         text = "INTELLIGENCE CORE"
-        textSize = 9f
-        letterSpacing = 0.18f
+        textSize = 10f
+        letterSpacing = 0.20f
         setTextColor(Color.rgb(111, 151, 177))
         setPadding(0, dp(3), 0, 0)
     })
@@ -1079,7 +1079,7 @@ private fun createDrawer() {
 
     header.addView(TextView(this).apply {
         text = "×"
-        textSize = 27f
+        textSize = 29f
         gravity = Gravity.CENTER
         setTextColor(Color.rgb(165, 183, 200))
         setOnClickListener {
