@@ -672,6 +672,10 @@ fun askChat(
                 val responseText = connection.inputStream
                     .bufferedReader()
                     .use { it.readText() }
+                    android.util.Log.d(
+    "AURIX_CHAT",
+    "FULL RESPONSE TIME: ${System.currentTimeMillis() - requestStartTime} ms"
+)
 
                 val response = JSONObject(responseText)
 
