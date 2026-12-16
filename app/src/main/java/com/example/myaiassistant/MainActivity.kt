@@ -584,7 +584,7 @@ private fun showChatPage() {
         setHintTextColor(Color.rgb(145, 165, 190))
         textSize = 15f
         setSingleLine(false)
-        maxLines = 4
+        maxLines = 8
         minLines = 1
         inputType = android.text.InputType.TYPE_CLASS_TEXT or
             android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -741,25 +741,20 @@ private fun showChatPage() {
 
     addMessage("AURIX", "Hello boss! AURIX Chat Mode is ready.")
 
-    
-    inputRow.addView(
-        input,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            -2
-        )
-    )
+
 
     actionRow.addView(
         attach,
         LinearLayout.LayoutParams(dp(32), dp(30))
     )
-
     actionRow.addView(
-        View(this),
-        LinearLayout.LayoutParams(0, 1, 1f)
-    )
+    input,
+    LinearLayout.LayoutParams(0, -2, 1f)
+)
+    input.minHeight = dp(56)
+input.gravity = android.view.Gravity.CENTER_VERTICAL
 
+    
     actionRow.addView(
         mic,
         LinearLayout.LayoutParams(dp(32), dp(30))
@@ -776,7 +771,7 @@ private fun showChatPage() {
         actionRow,
         LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(36)
+            -2
         )
     )
 
@@ -801,14 +796,16 @@ private fun createPageOverlay(
         root.removeView(it)
     }
 
-    val overlay = FrameLayout(this).apply {
-        tag = "AURIX_PAGE"
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(bgTop, Color.rgb(1, 5, 18), bgBottom)
-        )
-    }
-
+val overlay = FrameLayout(this).apply {
+    tag = "AURIX_PAGE"
+    isClickable = true
+    isFocusable = true
+    isFocusableInTouchMode = true
+    background = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(bgTop, Color.rgb(1, 5, 18), bgBottom)
+    )
+}
     root.addView(
         overlay,
         FrameLayout.LayoutParams(
