@@ -2834,11 +2834,13 @@ private fun speakAurixGreeting() {
             false
 
         restarting =
-            true
+    true
 
-        handler.removeCallbacksAndMessages(
-            null
-        )
+wakeEngine.stop()
+
+handler.removeCallbacksAndMessages(
+    null
+)
 
         try {
 
