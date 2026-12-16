@@ -2496,6 +2496,33 @@ speakAurixGreeting()
         sendStatus("Voice initialization failed")
     }
 }
+private fun speakWithWakeCoordination(
+    text: String,
+    utteranceId: String
+) {
+    val result = try {
+        textToSpeech?.speak(
+            text,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            utteranceId
+        )
+    } catch (_: Exception) {
+        TextToSpeech.ERROR
+    }
+
+    if (result != TextToSpeech.SUCCESS) {
+        handler.post {
+            if (
+                isRunning &&
+                !serviceDestroyed &&
+                wakeWordMode
+            ) {
+                wakeEngine.resumeWakeListening()
+            }
+        }
+    }
+}
 
 private fun speakOnce(
     text: String
