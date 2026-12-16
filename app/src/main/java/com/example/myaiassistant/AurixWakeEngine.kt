@@ -184,7 +184,7 @@ class AurixWakeEngine(
 
     private fun startWakeListening() {
 
-    if (!running || model == null) return
+    if (!running || paused || model == null) return
 
     stopSpeech()
 
