@@ -1298,7 +1298,7 @@ private fun addDrawerItem(
             "sans-serif-medium",
             android.graphics.Typeface.NORMAL
         )
-        setTextColor(Color.rgb(222, 231, 240))
+        setTextColor(Color.rgb(235, 241, 248))
         setPadding(dp(10), 0, 0, 0)
     }, LinearLayout.LayoutParams(0, dp(48), 1f))
 
