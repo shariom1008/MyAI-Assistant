@@ -1585,6 +1585,7 @@ private fun askFinalAI(
     }
 
     aiRequestInProgress = true
+    wakeEngine.pause()
 
     sendStatus(
         "THINKING"
