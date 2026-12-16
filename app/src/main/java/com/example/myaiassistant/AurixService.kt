@@ -527,11 +527,18 @@ override fun onStartCommand(
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
-                        listening = false
-                        if (manualListenTransition) {
-                            manualListenTransition = false
-                            return
-                        }
+    listening = false
+    manualListenTransition = false
+    wakeWordMode = true
+
+    sendStatus("READY")
+
+    handler.postDelayed({
+        if (isRunning && !serviceDestroyed) {
+            wakeEngine.resumeWakeListening()
+        }
+    }, 900)
+                    }
                         sendStatus("READY")
                     }
                     override fun onResults(results: Bundle?) {
