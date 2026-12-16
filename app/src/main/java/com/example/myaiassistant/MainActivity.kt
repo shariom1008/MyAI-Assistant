@@ -1129,11 +1129,11 @@ private fun createDrawer() {
     fun addSection(title: String) {
         menu.addView(TextView(this).apply {
             text = title
-            textSize = 10f
-            letterSpacing = 0.15f
+            textSize = 10.5f
+            letterSpacing = 0.18f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(125, 157, 181))
-            setPadding(dp(12), dp(18), 0, dp(7))
+            setTextColor(Color.rgb(145, 174, 195))
+            setPadding(dp(10), dp(16), 0, dp(8))
         })
     }
 
