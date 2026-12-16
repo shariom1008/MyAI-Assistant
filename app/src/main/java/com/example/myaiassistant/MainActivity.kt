@@ -1140,10 +1140,10 @@ private fun createDrawer() {
     // SECTION DIVIDER
     fun addSectionDivider() {
         menu.addView(View(this).apply {
-            setBackgroundColor(Color.rgb(35, 49, 66))
+            setBackgroundColor(Color.rgb(48, 62, 78))
         }, LinearLayout.LayoutParams(-1, dp(1)).apply {
-            topMargin = dp(10)
-            bottomMargin = dp(4)
+            topMargin = dp(8)
+            bottomMargin = dp(6)
         })
     }
 
