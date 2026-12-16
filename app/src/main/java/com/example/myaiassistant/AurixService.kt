@@ -2562,17 +2562,10 @@ private fun speakOnce(
         finalText
     )
 
-    try {
-
-        textToSpeech?.speak(
-            finalText,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
-            "AURIX"
-        )
-
-    } catch (_: Exception) {
-    }
+    speakWithWakeCoordination(
+    finalText,
+    "AURIX"
+)
 
     try {
 
