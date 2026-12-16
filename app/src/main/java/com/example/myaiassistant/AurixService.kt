@@ -1614,6 +1614,7 @@ private fun askFinalAI(
             aurixResponse(
                 answer
             )
+                    wakeEngine.pause()
 
         sendStatus(
             "SPEAKING"
