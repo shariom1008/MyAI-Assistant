@@ -225,13 +225,18 @@ private var currentConversationId: String? = null
         runOnUiThread {
             if (!::aurixUi.isInitialized) return@runOnUiThread
             val clean = status.uppercase()
-            when {
-                clean.contains("LISTEN") -> aurixUi.setListeningState()
-                clean.contains("THINK") || clean.contains("PROCESS") -> aurixUi.setThinkingState()
-                clean.contains("EXECUT") -> aurixUi.setThinkingState()
-                clean.contains("RESPOND") || clean.contains("SPEAK") -> aurixUi.setThinkingState()
-                else -> aurixUi.setReadyState()
-            }
+            
+when {
+    clean.contains("WAKE ERROR") -> {
+        aurixUi.setReadyState()
+        aurixUi.voiceStatus.text = "VOICE • $clean"
+    }
+    clean.contains("LISTEN") -> aurixUi.setListeningState()
+    clean.contains("THINK") || clean.contains("PROCESS") -> aurixUi.setThinkingState()
+    clean.contains("EXECUT") -> aurixUi.setThinkingState()
+    clean.contains("RESPOND") || clean.contains("SPEAK") -> aurixUi.setThinkingState()
+    else -> aurixUi.setReadyState()
+}
         }
     }
 
