@@ -1604,7 +1604,7 @@ private fun askFinalAI(
             sendStatus(
                 "ERROR"
             )
-
+            wakeEngine.resumeWakeListening()
             return@ask
         }
 
