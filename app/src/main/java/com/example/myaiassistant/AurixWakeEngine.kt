@@ -31,6 +31,7 @@ class AurixWakeEngine(
         fun onCommandRecognized(command: String)
         fun onListeningChanged(listening: Boolean, mode: Mode)
         fun onWakeError(errorCode: Int)
+        fun onWakeErrorDetail(detail: String) {}
     }
 
     enum class Mode { IDLE, WAKE, COMMAND }
