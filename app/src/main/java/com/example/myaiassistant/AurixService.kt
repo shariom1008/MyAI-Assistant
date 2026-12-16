@@ -541,11 +541,11 @@ override fun onStartCommand(
                             ?.firstOrNull()?.trim()?.lowercase(Locale.ENGLISH).orEmpty()
 
                         if (text.isBlank()) {
-                            wakeWordMode = false
+                            wakeWordMode = true
                             manualListenTransition = false
                             sendStatus("READY")
                             handler.postDelayed({
-                                if (isRunning && !serviceDestroyed) wakeEngine.start()
+                                if (isRunning && !serviceDestroyed) wakeEngine.resumeWakeListening()
                             }, 900)
                             return
                         }
