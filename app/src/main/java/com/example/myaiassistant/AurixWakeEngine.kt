@@ -67,9 +67,13 @@ class AurixWakeEngine(
         "arix", "auric", "aurrix", "aurixs", "aurek"
     )
 
-    
 fun start() {
-    if (running) return
+    if (running) {
+        if (paused) {
+            resumeWakeListening()
+        }
+        return
+    }
 
     paused = false
     running = true
