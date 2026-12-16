@@ -2448,10 +2448,51 @@ override fun onInit(status: Int) {
         // Do not manually override it with another voice.
 
         tts.setSpeechRate(0.90f)
-        tts.setPitch(0.95f)
+tts.setPitch(0.95f)
 
-        speakAurixGreeting()
+tts.setOnUtteranceProgressListener(
+    object : UtteranceProgressListener() {
 
+        override fun onStart(utteranceId: String?) {
+        }
+
+        override fun onDone(utteranceId: String?) {
+            if (
+                utteranceId != "AURIX" &&
+                utteranceId != "AURIX_AI"
+            ) return
+
+            handler.post {
+                if (
+                    isRunning &&
+                    !serviceDestroyed &&
+                    wakeWordMode
+                ) {
+                    wakeEngine.resumeWakeListening()
+                }
+            }
+        }
+
+        override fun onError(utteranceId: String?) {
+            if (
+                utteranceId != "AURIX" &&
+                utteranceId != "AURIX_AI"
+            ) return
+
+            handler.post {
+                if (
+                    isRunning &&
+                    !serviceDestroyed &&
+                    wakeWordMode
+                ) {
+                    wakeEngine.resumeWakeListening()
+                }
+            }
+        }
+    }
+)
+
+speakAurixGreeting()
     } catch (e: Exception) {
         sendStatus("Voice initialization failed")
     }
