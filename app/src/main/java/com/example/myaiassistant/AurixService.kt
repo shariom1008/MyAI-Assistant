@@ -553,7 +553,7 @@ override fun onStartCommand(
                         sendCommand(text)
                         handler.postDelayed({
                             if (isRunning && !serviceDestroyed) processCommand(text)
-                            wakeWordMode = false
+                            wakeWordMode = true
                             listening = false
                             manualListenTransition = false
                             try { speechRecognizer?.cancel() } catch (_: Exception) { }
