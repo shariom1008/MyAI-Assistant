@@ -379,8 +379,7 @@ fun stop() {
     private fun armCommandTimeout() {
         commandTimeoutRunnable?.let(handler::removeCallbacks)
         val runnable = Runnable {
-            commandTimeoutRunnable = null
-            if (!running || mode != Mode.COMMAND || commandDispatched) return@Runnable
+            commandTimeoutRunnable = nullif (!running || mode != Mode.COMMAND) return@Runnable
             callbacks.onWakeError(1001)
             finishCommandAndReturnToWake()
         }
