@@ -32,7 +32,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="AURIX"
+        android:label="BHAI JI AI"
         android:icon="@mipmap/launcher"
         android:roundIcon="@mipmap/launcher"
         android:supportsRtl="true"
