@@ -52,6 +52,7 @@ class AurixWakeEngine(
     private var running = false
     private var paused = false
     private var modelLoading = false
+    private var firstPartialReported = false
 
     private var mode = Mode.IDLE
     private var wakeLatched = false
