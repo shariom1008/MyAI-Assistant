@@ -213,6 +213,15 @@ class AurixService :
                     "WAKE ERROR: $errorCode"
                 )
             }
+            override fun onWakeErrorDetail(
+    detail: String
+) {
+    if (!isRunning || serviceDestroyed) return
+
+    sendStatus(
+        "VOSK: $detail"
+    )
+            }
         }
     )
     }
