@@ -288,6 +288,9 @@ callbacks.onWakeErrorDetail(
             if (!running) return
             val text = extractText(hypothesis)
             if (text.isBlank()) return
+            callbacks.onWakeErrorDetail(
+    "FINAL RESULT: $text"
+)
             handleResult(text)
         }
 
