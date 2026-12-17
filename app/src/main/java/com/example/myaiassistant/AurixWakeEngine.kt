@@ -269,6 +269,13 @@ fun stop() {
     "PARTIAL RESULT: $text"
 )
             if (text.isBlank()) return
+            if (!firstPartialReported) {
+    firstPartialReported = true
+
+    callbacks.onWakeErrorDetail(
+        "VOSK RECEIVING SPEECH"
+    )
+            }
 
             if (mode == Mode.WAKE && !wakeLatched) {
                 val command = extractWakeCommand(text)
