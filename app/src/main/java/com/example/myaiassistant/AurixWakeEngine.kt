@@ -62,11 +62,11 @@ class AurixWakeEngine(
     private var commandTimeoutRunnable: Runnable? = null
     private var restartRunnable: Runnable? = null
 
-    private val wakeVariants = setOf(
-        "aurix", "auriks", "aurics", "aurik", "aurixx",
-        "auryx", "aurex", "orix", "oryx", "ourix",
-        "arix", "auric", "aurrix", "aurixs", "aurek"
-    )
+    private val wakePhrases = listOf(
+    listOf("bhai", "ji"),
+    listOf("bhaiji"),
+    listOf("bhai", "jee")
+)
 
 fun start() {
     if (running) {
