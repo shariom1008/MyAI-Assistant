@@ -379,9 +379,12 @@ fun stop() {
     private fun armCommandTimeout() {
         commandTimeoutRunnable?.let(handler::removeCallbacks)
         val runnable = Runnable {
-            commandTimeoutRunnable = nullif (!running || mode != Mode.COMMAND) return@Runnable
-            callbacks.onWakeError(1001)
-            finishCommandAndReturnToWake()
+    commandTimeoutRunnable = null
+
+    if (!running || mode != Mode.COMMAND) return@Runnable
+
+    callbacks.onWakeError(1001)
+    finishCommandAndReturnToWake()
         }
         commandTimeoutRunnable = runnable
         handler.postDelayed(runnable, COMMAND_TIMEOUT_MS)
