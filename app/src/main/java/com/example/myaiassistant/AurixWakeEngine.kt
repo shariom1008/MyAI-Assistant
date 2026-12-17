@@ -271,10 +271,9 @@ fun stop() {
             if (text.isBlank()) return
             if (!firstPartialReported) {
     firstPartialReported = true
-
-    callbacks.onWakeErrorDetail(
-        "VOSK RECEIVING SPEECH"
-    )
+callbacks.onWakeErrorDetail(
+    "VOSK HEARD: $text"
+)
             }
 
             if (mode == Mode.WAKE && !wakeLatched) {
