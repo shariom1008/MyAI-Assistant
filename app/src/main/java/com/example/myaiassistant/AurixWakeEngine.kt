@@ -468,16 +468,24 @@ fun stop() {
     }
 
     private fun extractWakeCommand(value: String): String? {
-        val text = normalize(value)
-        if (text.isBlank()) return null
+    val text = normalize(value)
+    if (text.isBlank()) return null
 
-        val tokens = text.split(" ")
-        val wakeIndex = tokens.indexOfFirst { it in wakeVariants }
-        if (wakeIndex < 0) return null
+    val tokens = text.split(" ")
 
-        return tokens.drop(wakeIndex + 1).joinToString(" ").trim()
+    for (phrase in wakePhrases) {
+        val wakeIndex = tokens.windowed(phrase.size)
+            .indexOfFirst { it == phrase }
+
+        if (wakeIndex >= 0) {
+            return tokens.drop(wakeIndex + phrase.size)
+                .joinToString(" ")
+                .trim()
+        }
     }
 
+    return null
+    }
     private fun normalizeCommand(value: String): String {
         return value
             .lowercase(Locale.ENGLISH)
