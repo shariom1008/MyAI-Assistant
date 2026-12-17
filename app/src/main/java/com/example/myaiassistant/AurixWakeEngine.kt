@@ -260,8 +260,13 @@ fun stop() {
     }
     private val voskListener = object : RecognitionListener {
         override fun onPartialResult(hypothesis: String?) {
+            
             if (!running) return
             val text = extractText(hypothesis)
+            android.util.Log.d(
+    "AURIX_VOSK",
+    "PARTIAL RESULT: $text"
+)
             if (text.isBlank()) return
 
             if (mode == Mode.WAKE && !wakeLatched) {
