@@ -237,14 +237,35 @@ fun stop() {
         commandDispatched =
             false
 
-        callbacks.onListeningChanged(
-            true,
-            Mode.WAKE
-        )
+        
+val started = speechService?.startListening(
+    voskListener
+) == true
 
-        speechService?.startListening(
-            voskListener
-        )
+android.util.Log.d(
+    "AURIX_VOSK",
+    "START LISTENING RESULT: $started | SAMPLE RATE: $SAMPLE_RATE"
+)
+
+if (!started) {
+    callbacks.onWakeErrorDetail(
+        "VOSK START FAILED: Recognition thread did not start"
+    )
+
+    callbacks.onWakeError(-21)
+
+    stopSpeech()
+
+    restartWakeListening(1200L)
+
+    return
+}
+
+callbacks.onListeningChanged(
+    true,
+    Mode.WAKE
+)
+
 
     } catch (_: Exception) {
 
