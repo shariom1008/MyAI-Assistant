@@ -43,6 +43,9 @@ import androidx.media3.ui.PlayerView
 import java.io.File
 import java.util.Locale
 import com.google.common.collect.ImmutableList
+import androidx.media3.common.OverlaySettings
+import androidx.media3.common.VideoCompositorSettings
+import androidx.media3.common.util.Size
 
 @OptIn(UnstableApi::class)
 class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
@@ -67,6 +70,25 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var musicUri: Uri? = null
     private var voiceUri: Uri? = null
     private var imageOverlayUri: Uri? = null
+    private var pipVideoUri: Uri? = null
+private var pipScale = 0.30f
+private var pipPosition = "Bottom Right"
+
+private val pipVideoPicker =
+    registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+
+            pipVideoUri = uri
+            refreshTimeline()
+            setStatus("PIP video imported")
+        }
+    }
     private var overlayText = ""
     private var selectedFilter = "Original"
     private var exporting = false
@@ -208,22 +230,27 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         content.addView(topic)
 
         content.addView(actionButton("NEW PROJECT") {
-            scriptInput.setText("")
-            scenes.clear()
-            videoClips.clear()
-            videoUri = null
-            musicUri = null
-            voiceUri = null
-            imageOverlayUri = null
-            overlayText = ""
-            selectedFilter = "Original"
-            player?.stop()
-            refreshTimeline()
-            setStatus("New project created")
-        })
-        content.addView(actionButton("GENERATE SCRIPT WITH AI") {
-            generateScript(topic.text.toString())
-        })
+    scriptInput.setText("")
+    scenes.clear()
+    videoClips.clear()
+
+    videoUri = null
+    musicUri = null
+    voiceUri = null
+    imageOverlayUri = null
+
+    pipVideoUri = null
+    pipScale = 0.30f
+    pipPosition = "Bottom Right"
+
+    overlayText = ""
+    selectedFilter = "Original"
+
+    player?.stop()
+
+    refreshTimeline()
+    setStatus("New project created")
+})
 
         content.addView(sectionTitle("SCRIPT & NARRATION"))
         scriptInput = EditText(this).apply {
@@ -265,6 +292,25 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
         addVolumeControl(content, "VOICE VOLUME", 100) { voiceVolume = it }
         addVolumeControl(content, "MUSIC VOLUME", 25) { musicVolume = it }
+        content.addView(sectionTitle("PICTURE IN PICTURE"))
+
+content.addView(actionButton("IMPORT PIP VIDEO") {
+    pipVideoPicker.launch(arrayOf("video/*"))
+})
+
+content.addView(actionButton("CHANGE PIP POSITION") {
+    showPipPositionDialog()
+})
+
+content.addView(actionButton("CHANGE PIP SIZE") {
+    showPipSizeDialog()
+})
+
+content.addView(actionButton("REMOVE PIP VIDEO") {
+    pipVideoUri = null
+    refreshTimeline()
+    setStatus("PIP video removed")
+})
 
         content.addView(sectionTitle("OVERLAY EDITOR"))
         content.addView(actionButton("ADD IMAGE / LOGO OVERLAY") {
@@ -343,6 +389,51 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             })
         })
     }
+    private fun showPipPositionDialog() {
+    val positions = arrayOf(
+        "Top Left", "Top Right",
+        "Bottom Left", "Bottom Right", "Center"
+    )
+
+    AlertDialog.Builder(this)
+        .setTitle("PIP Position")
+        .setSingleChoiceItems(
+            positions,
+            positions.indexOf(pipPosition).coerceAtLeast(0)
+        ) { dialog, which ->
+            pipPosition = positions[which]
+            dialog.dismiss()
+            refreshTimeline()
+            setStatus("PIP position updated")
+        }
+        .setNegativeButton("CANCEL", null)
+        .show()
+}
+
+private fun showPipSizeDialog() {
+    val names = arrayOf(
+        "Small • 20%",
+        "Medium • 30%",
+        "Large • 40%",
+        "Extra Large • 50%"
+    )
+    val values = floatArrayOf(0.20f, 0.30f, 0.40f, 0.50f)
+
+    val selected = values.indices.minByOrNull {
+        kotlin.math.abs(values[it] - pipScale)
+    } ?: 1
+
+    AlertDialog.Builder(this)
+        .setTitle("PIP Size")
+        .setSingleChoiceItems(names, selected) { dialog, which ->
+            pipScale = values[which]
+            dialog.dismiss()
+            refreshTimeline()
+            setStatus("PIP size updated")
+        }
+        .setNegativeButton("CANCEL", null)
+        .show()
+}
 
     private fun generateScript(topic: String) {
         if (topic.isBlank()) {
@@ -402,6 +493,16 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
 
         timeline.addView(label("OVERLAY TRACK"))
+        timeline.addView(label("PIP VIDEO TRACK"))
+timeline.addView(
+    trackBlock(
+        if (pipVideoUri == null) {
+            "No PIP video selected"
+        } else {
+            "PIP video imported • $pipPosition • ${(pipScale * 100).toInt()}%"
+        }
+    )
+)
         timeline.addView(trackBlock(
             (if (imageOverlayUri != null) "Image/logo added" else "No image overlay") +
                 if (overlayText.isNotBlank()) " • Text: $overlayText" else ""
