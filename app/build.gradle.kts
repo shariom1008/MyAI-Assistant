@@ -37,11 +37,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-
             proguardFiles(
-                getDefaultProguardFile(
-                    "proguard-android-optimize.txt"
-                ),
+                getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
@@ -58,9 +55,7 @@ android {
 }
 
 dependencies {
-
     implementation("androidx.core:core-ktx:1.12.0")
-
     implementation("androidx.activity:activity-ktx:1.8.2")
 
     // Firebase Auth
@@ -71,17 +66,18 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
 
     // Google Identity Services
-    implementation(
-        "com.google.android.libraries.identity.googleid:googleid:1.1.1"
-    )
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     // Lifecycle
-    implementation(
-        "androidx.lifecycle:lifecycle-runtime-ktx:2.7.0"
-    )
-     implementation("com.alphacephei:vosk-android:0.3.75@aar")
-     implementation("net.java.dev.jna:jna:5.18.1@aar")
-implementation("androidx.media3:media3-transformer:1.4.1")
-implementation("androidx.media3:media3-exoplayer:1.4.1")
-implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+
+    // Offline speech recognition
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+
+    // Media3 1.4.1 editing, playback, UI and video effects
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
 }
