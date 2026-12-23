@@ -51,13 +51,14 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var player: ExoPlayer? = null
     private var transformer: Transformer? = null
     private var videoUri: Uri? = null
-    private var musicUri: Uri? = null
-    private var exporting = false
-    private var videoTrimStartMs = 0L
-    private var videoTrimEndMs = 0L
-    private var videoDurationMs = 0L
+private var musicUri: Uri? = null
+private var exporting = false
 
-    private data class Scene(
+private var videoTrimStartMs = 0L
+private var videoTrimEndMs = 0L
+private var videoDurationMs = 0L
+
+private data class Scene(
     var title: String,
     var narration: String,
     var visual: String = "",
@@ -65,13 +66,14 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     var trimStartMs: Long = 0L,
     var trimEndMs: Long = 0L
 )
-    private var videoVolume = 1f
-    private var voiceVolume = 1f
-    private var musicVolume = 0.25f
-    
-    private val scenes = mutableListOf<Scene>()
 
-        private var voiceUri: Uri? = null
+private var videoVolume = 1f
+private var voiceVolume = 1f
+private var musicVolume = 0.25f
+
+private val scenes = mutableListOf<Scene>()
+
+private var voiceUri: Uri? = null
 private var exportFile: File? = null
 
 private lateinit var exportProgress: ProgressBar
@@ -107,7 +109,6 @@ private val videoPicker =
     registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-
         if (uri != null) {
             videoUri = uri
 
@@ -116,9 +117,7 @@ private val videoPicker =
                 retriever.setDataSource(this, uri)
 
                 videoDurationMs = retriever
-                    .extractMetadata(
-                        MediaMetadataRetriever.METADATA_KEY_DURATION
-                    )
+                    .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toLongOrNull() ?: 0L
 
                 retriever.release()
@@ -134,16 +133,6 @@ private val videoPicker =
             playVideo(uri)
             setStatus("Video imported successfully")
             refreshTimeline()
-        }
-    }
-    private val audioPicker =
-    registerForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-
-        if (uri != null) {
-            musicUri = uri
-            setStatus("Background audio imported")
         }
     }
 
