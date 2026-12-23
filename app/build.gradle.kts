@@ -1,3 +1,4 @@
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,8 +7,7 @@ plugins {
 
 android {
     namespace = "com.example.myaiassistant"
-
-    compileSdk = 34
+    compileSdk = 35
 
     buildFeatures {
         buildConfig = true
@@ -58,24 +58,17 @@ dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.activity:activity-ktx:1.8.2")
 
-    // Firebase Auth
     implementation("com.google.firebase:firebase-auth:23.1.0")
 
-    // Credential Manager
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
-
-    // Google Identity Services
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
-    // Lifecycle
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
 
-    // Offline speech recognition
     implementation("com.alphacephei:vosk-android:0.3.75@aar")
     implementation("net.java.dev.jna:jna:5.18.1@aar")
 
-    // Media3 1.4.1 editing, playback, UI and video effects
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
