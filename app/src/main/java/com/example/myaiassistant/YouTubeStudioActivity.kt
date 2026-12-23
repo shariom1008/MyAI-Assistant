@@ -175,21 +175,56 @@ page.addView(
 )
 
 
-        addSection(page, "1  •  VIDEO TOPIC")
-        topicInput = EditText(this).apply {
-            hint = "Example: Haripurdhar snowfall mystery"
-            setHintTextColor(Color.rgb(115, 139, 170))
-            setTextColor(white)
-            textSize = 14f
-            setSingleLine(false)
-            minLines = 2
-            maxLines = 3
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = fieldBackground()
-        }
-        page.addView(topicInput, matchWrap().apply { bottomMargin = dp(12) })
+        
+val projectCard = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(16), dp(16), dp(16), dp(16))
+    background = cardBackground()
+}
 
-        val generate = actionButton("GENERATE AI SCRIPT") {
+projectCard.addView(TextView(this).apply {
+    text = "01  /  PROJECT SETUP"
+    textSize = 11f
+    typeface = Typeface.DEFAULT_BOLD
+    letterSpacing = 0.08f
+    setTextColor(cyan)
+})
+
+projectCard.addView(TextView(this).apply {
+    text = "What are we creating today?"
+    textSize = 19f
+    typeface = Typeface.DEFAULT_BOLD
+    setTextColor(white)
+    setPadding(0, dp(10), 0, dp(5))
+})
+
+projectCard.addView(TextView(this).apply {
+    text = "Enter your video topic and let AURIX build your script."
+    textSize = 12f
+    setTextColor(muted)
+})
+
+topicInput = EditText(this).apply {
+    hint = "Example: Haripurdhar snowfall mystery"
+    setHintTextColor(Color.rgb(115, 139, 170))
+    setTextColor(white)
+    textSize = 14f
+    setSingleLine(false)
+    minLines = 2
+    maxLines = 3
+    setPadding(dp(14), dp(12), dp(14), dp(12))
+    background = fieldBackground()
+}
+
+projectCard.addView(
+    topicInput,
+    matchWrap().apply {
+        topMargin = dp(16)
+        bottomMargin = dp(12)
+    }
+)
+
+val generate = actionButton("✦  GENERATE AI SCRIPT") {
     val topic = topicInput.text.toString().trim()
 
     if (topic.isBlank()) {
@@ -197,14 +232,20 @@ page.addView(
     } else {
         generateWithGemini(topic)
     }
-        }
-        page.addView(generate, matchWrap().apply { bottomMargin = dp(18) })
-
-        addSection(page, "2  •  EDIT YOUR HINDI SCRIPT")
-        val clearScriptButton = actionButton("🗑 CLEAR SCRIPT") {
-    scriptInput.text.clear()
-    prefs.edit().remove("draft_script").apply()
 }
+
+projectCard.addView(generate, matchWrap())
+
+val savedTopic = prefs.getString("draft_topic", "").orEmpty()
+topicInput.setText(savedTopic)
+
+page.addView(
+    projectCard,
+    matchWrap().apply {
+        bottomMargin = dp(22)
+    }
+)
+
 
 page.addView(
     clearScriptButton,
