@@ -766,6 +766,38 @@ return effects
         if (result == TextToSpeech.SUCCESS) setStatus("Generating Hindi narration...")
         else toast("TTS generation could not start")
     }
+    private fun buildPipCompositorSettings(): VideoCompositorSettings =
+    object : VideoCompositorSettings {
+
+        override fun getOutputSize(inputSizes: List<Size>): Size {
+            // PIP sequence 0, main video sequence 1
+            return inputSizes.getOrElse(1) { inputSizes.first() }
+        }
+
+        override fun getOverlaySettings(
+            inputId: Int,
+            presentationTimeUs: Long
+        ): OverlaySettings {
+
+            if (inputId != 0) {
+                return StaticOverlaySettings.Builder().build()
+            }
+
+            val anchor = when (pipPosition) {
+                "Top Left" -> -0.72f to 0.72f
+                "Top Right" -> 0.72f to 0.72f
+                "Bottom Left" -> -0.72f to -0.72f
+                "Center" -> 0f to 0f
+                else -> 0.72f to -0.72f
+            }
+
+            return StaticOverlaySettings.Builder()
+                .setScale(pipScale, pipScale)
+                .setOverlayFrameAnchor(0f, 0f)
+                .setBackgroundFrameAnchor(anchor.first, anchor.second)
+                .build()
+        }
+    }
 
     private fun exportFinal() {
         if (videoClips.isEmpty()) {
@@ -794,9 +826,18 @@ return effects
                     .setEffects(Effects(buildGainProcessors(videoVolume), buildVideoEffects()))
                     .build()
             }
-
             val sequences = ArrayList<EditedMediaItemSequence>()
-            sequences.add(EditedMediaItemSequence(videoItems))
+
+pipVideoUri?.let { uri ->
+    val pipItem = EditedMediaItem.Builder(MediaItem.fromUri(uri))
+        .setRemoveAudio(true)
+        .build()
+
+    sequences.add(EditedMediaItemSequence(listOf(pipItem)))
+}
+
+sequences.add(EditedMediaItemSequence(videoItems))
+
 
             voiceUri?.let { uri ->
                 val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(uri))
@@ -814,7 +855,15 @@ return effects
                 sequences.add(EditedMediaItemSequence(listOf(musicItem), true))
             }
 
-            val composition = Composition.Builder(sequences).build()
+            val compositionBuilder = Composition.Builder(sequences)
+
+if (pipVideoUri != null) {
+    compositionBuilder.setVideoCompositorSettings(
+        buildPipCompositorSettings()
+    )
+}
+
+val composition = compositionBuilder.build()
             transformer = Transformer.Builder(this)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
