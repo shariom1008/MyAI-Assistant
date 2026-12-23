@@ -1,4 +1,3 @@
-
 package com.example.myaiassistant
 
 import android.app.AlertDialog
@@ -12,23 +11,39 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.text.InputType
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.Spannable
 import android.view.Gravity
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import java.io.File
 import java.util.Locale
 
+@OptIn(UnstableApi::class)
 class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private val bg = Color.rgb(9, 13, 29)
@@ -47,11 +62,12 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private var player: ExoPlayer? = null
     private var transformer: Transformer? = null
-
     private var videoUri: Uri? = null
     private var musicUri: Uri? = null
     private var voiceUri: Uri? = null
-
+    private var imageOverlayUri: Uri? = null
+    private var overlayText = ""
+    private var selectedFilter = "Original"
     private var exporting = false
     private var exportFile: File? = null
 
@@ -61,9 +77,9 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private data class VideoClip(
         val id: Long,
-        var uri: Uri,
-        var title: String,
-        var durationMs: Long,
+        val uri: Uri,
+        val title: String,
+        val durationMs: Long,
         var trimStartMs: Long = 0L,
         var trimEndMs: Long = durationMs
     )
@@ -79,26 +95,19 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private val videoClips = mutableListOf<VideoClip>()
     private val scenes = mutableListOf<Scene>()
-
     private val exportHandler = Handler(Looper.getMainLooper())
     private val progressHolder = ProgressHolder()
 
     private val progressRunnable = object : Runnable {
         override fun run() {
-            val currentTransformer = transformer ?: return
-
+            val current = transformer ?: return
             try {
-                val state = currentTransformer.getProgress(progressHolder)
-
+                val state = current.getProgress(progressHolder)
                 if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
-                    val progress = progressHolder.progress
-                    exportProgress.progress = progress
-                    exportProgressText.text = "Exporting: $progress%"
+                    exportProgress.progress = progressHolder.progress
+                    exportProgressText.text = "Exporting: ${progressHolder.progress}%"
                 }
-
-                if (exporting &&
-                    state != Transformer.PROGRESS_STATE_NOT_STARTED
-                ) {
+                if (exporting && state != Transformer.PROGRESS_STATE_NOT_STARTED) {
                     exportHandler.postDelayed(this, 500)
                 }
             } catch (e: Exception) {
@@ -107,71 +116,68 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    // MULTIPLE VIDEO PICKER
     private val videoPicker =
-        registerForActivityResult(
-            ActivityResultContracts.GetMultipleContents()
-        ) { uris: List<Uri> ->
-
-            if (uris.isNotEmpty()) {
-                var imported = 0
-
-                uris.forEach { uri ->
-                    try {
-                        val retriever = MediaMetadataRetriever()
+        registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+            var imported = 0
+            uris.forEach { uri ->
+                try {
+                    val retriever = MediaMetadataRetriever()
+                    val duration = try {
                         retriever.setDataSource(this, uri)
-
-                        val duration = retriever
-                            .extractMetadata(
-                                MediaMetadataRetriever.METADATA_KEY_DURATION
-                            )?.toLongOrNull() ?: 0L
-
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                            ?.toLongOrNull() ?: 0L
+                    } finally {
                         retriever.release()
-
-                        if (duration > 0L) {
-                            val clipNumber = videoClips.size + 1
-
-                            videoClips.add(
-                                VideoClip(
-                                    id = System.nanoTime() + imported,
-                                    uri = uri,
-                                    title = "Video $clipNumber",
-                                    durationMs = duration
-                                )
-                            )
-
-                            imported++
-                        }
-                    } catch (e: Exception) {
-                        setStatus("A video could not be imported")
                     }
+                    if (duration > 0L) {
+                        videoClips.add(
+                            VideoClip(
+                                System.nanoTime() + imported,
+                                uri,
+                                "Video ${videoClips.size + 1}",
+                                duration
+                            )
+                        )
+                        imported++
+                    }
+                } catch (_: Exception) {
+                    setStatus("A video could not be imported")
                 }
-
-                if (videoClips.isNotEmpty()) {
-                    videoUri = videoClips.first().uri
-                    playVideo(videoUri!!)
-                }
-
-                refreshTimeline()
-                setStatus("$imported video clips imported")
             }
+            if (videoClips.isNotEmpty()) {
+                videoUri = videoClips.first().uri
+                playVideo(videoUri!!)
+            }
+            refreshTimeline()
+            setStatus("$imported video clips imported")
         }
 
-    // BACKGROUND MUSIC PICKER
     private val audioPicker =
-        registerForActivityResult(
-            ActivityResultContracts.GetContent()
-        ) { uri: Uri? ->
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) {
                 musicUri = uri
                 refreshTimeline()
-                setStatus("Background audio imported")
+                setStatus("Background music imported")
+            }
+        }
+
+    private val imagePicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Exception) { }
+                imageOverlayUri = uri
+                refreshTimeline()
+                setStatus("Image / logo overlay selected")
             }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         tts = TextToSpeech(this, this)
         buildUI()
     }
@@ -182,30 +188,21 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             setPadding(16, 18, 16, 20)
             setBackgroundColor(bg)
         }
-
         val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        content.addView(
-            TextView(this).apply {
-                text = "AURIX VIDEO STUDIO"
-                textSize = 23f
-                setTextColor(cyan)
-                gravity = Gravity.CENTER
-                setPadding(8, 12, 8, 6)
-            }
-        )
-
+        content.addView(TextView(this).apply {
+            text = "AURIX VIDEO STUDIO"
+            textSize = 23f
+            setTextColor(cyan)
+            gravity = Gravity.CENTER
+            setPadding(8, 12, 8, 6)
+        })
         content.addView(label("RAHASYA UNLIMITED • SHORTS WORKSPACE"))
-
         content.addView(sectionTitle("PROJECT"))
 
         val projectName = edit("Project name")
         content.addView(projectName)
-
         val topic = edit("Enter video topic")
         content.addView(topic)
 
@@ -213,23 +210,21 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             scriptInput.setText("")
             scenes.clear()
             videoClips.clear()
-
             videoUri = null
             musicUri = null
             voiceUri = null
-
+            imageOverlayUri = null
+            overlayText = ""
+            selectedFilter = "Original"
             player?.stop()
-
             refreshTimeline()
             setStatus("New project created")
         })
-
         content.addView(actionButton("GENERATE SCRIPT WITH AI") {
             generateScript(topic.text.toString())
         })
 
         content.addView(sectionTitle("SCRIPT & NARRATION"))
-
         scriptInput = EditText(this).apply {
             hint = "Paste your Hindi script here..."
             setTextColor(white)
@@ -240,127 +235,68 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             setPadding(14, 14, 14, 14)
             setBackgroundColor(panel)
         }
-
         content.addView(scriptInput)
-
-        content.addView(actionButton("GENERATE SCENES") {
-            generateScenes()
-        })
-
+        content.addView(actionButton("GENERATE SCENES") { generateScenes() })
         content.addView(actionButton("PLAY NARRATION") {
             val text = scriptInput.text.toString().trim()
-
-            if (text.isNotEmpty()) {
-                tts.speak(
-                    text,
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    "aurix_script"
-                )
-            } else {
-                toast("Enter script first")
-            }
+            if (text.isNotEmpty()) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "aurix_script")
+            else toast("Enter script first")
         })
-
-        content.addView(actionButton("STOP NARRATION") {
-            tts.stop()
-        })
-
-        content.addView(actionButton("GENERATE NARRATION AUDIO") {
-            generateNarrationAudio()
-        })
+        content.addView(actionButton("STOP NARRATION") { tts.stop() })
+        content.addView(actionButton("GENERATE NARRATION AUDIO") { generateNarrationAudio() })
 
         content.addView(sectionTitle("VIDEO PREVIEW"))
-
         playerView = PlayerView(this).apply {
             useController = true
             setBackgroundColor(Color.BLACK)
         }
-
-        content.addView(
-            playerView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(220)
-            )
-        )
-
-        content.addView(actionButton("IMPORT MULTIPLE VIDEOS") {
-            videoPicker.launch("video/*")
-        })
-
-        content.addView(actionButton("IMPORT BACKGROUND MUSIC") {
-            audioPicker.launch("audio/*")
-        })
-
-        content.addView(actionButton("PLAY VIDEO") {
-            player?.play()
-        })
-
-        content.addView(actionButton("PAUSE VIDEO") {
-            player?.pause()
-        })
-
-        content.addView(actionButton("STOP VIDEO") {
-            player?.stop()
-        })
+        content.addView(playerView, LinearLayout.LayoutParams(-1, dp(220)))
+        content.addView(actionButton("IMPORT MULTIPLE VIDEOS") { videoPicker.launch("video/*") })
+        content.addView(actionButton("IMPORT BACKGROUND MUSIC") { audioPicker.launch("audio/*") })
+        content.addView(actionButton("PLAY VIDEO") { player?.play() })
+        content.addView(actionButton("PAUSE VIDEO") { player?.pause() })
+        content.addView(actionButton("STOP VIDEO") { player?.stop() })
 
         content.addView(sectionTitle("AUDIO MIXER"))
-
         addVolumeControl(content, "VIDEO VOLUME", 100) {
             videoVolume = it
             player?.volume = it
         }
+        addVolumeControl(content, "VOICE VOLUME", 100) { voiceVolume = it }
+        addVolumeControl(content, "MUSIC VOLUME", 25) { musicVolume = it }
 
-        addVolumeControl(content, "VOICE VOLUME", 100) {
-            voiceVolume = it
-        }
+        content.addView(sectionTitle("OVERLAY EDITOR"))
+        content.addView(actionButton("ADD IMAGE / LOGO OVERLAY") {
+            imagePicker.launch(arrayOf("image/*"))
+        })
+        content.addView(actionButton("ADD TEXT / SUBTITLE OVERLAY") { showOverlayTextDialog() })
+        content.addView(actionButton("REMOVE OVERLAYS") {
+            imageOverlayUri = null
+            overlayText = ""
+            refreshTimeline()
+            setStatus("Overlays removed")
+        })
 
-        addVolumeControl(content, "MUSIC VOLUME", 25) {
-            musicVolume = it
-        }
+        content.addView(sectionTitle("FILTERS & COLOR"))
+        content.addView(actionButton("CHOOSE VIDEO FILTER") { showFilterDialog() })
 
         content.addView(sectionTitle("MULTI-CLIP TIMELINE"))
-
         timeline = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 10, 10, 10)
             setBackgroundColor(panel)
         }
-
         content.addView(timeline)
-
-        content.addView(actionButton("ADD SCENE") {
-            addScene()
-        })
-
-        content.addView(actionButton("SPLIT SCENES FROM SCRIPT") {
-            generateScenes()
-        })
+        content.addView(actionButton("ADD SCENE") { addScene() })
+        content.addView(actionButton("SPLIT SCENES FROM SCRIPT") { generateScenes() })
 
         content.addView(sectionTitle("EXPORT"))
-
-        content.addView(actionButton("CREATE COMPLETE VIDEO") {
-            exportFinal()
-        })
-
-        exportProgress = ProgressBar(
-            this,
-            null,
-            android.R.attr.progressBarStyleHorizontal
-        ).apply {
+        content.addView(actionButton("CREATE COMPLETE VIDEO") { exportFinal() })
+        exportProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = 0
         }
-
-        content.addView(
-            exportProgress,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(18)
-            )
-        )
-
+        content.addView(exportProgress, LinearLayout.LayoutParams(-1, dp(18)))
         exportProgressText = TextView(this).apply {
             text = "Export: 0%"
             setTextColor(cyan)
@@ -368,12 +304,8 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER
             setPadding(8, 8, 8, 8)
         }
-
         content.addView(exportProgressText)
-
-        content.addView(actionButton("CANCEL EXPORT") {
-            cancelExport()
-        })
+        content.addView(actionButton("CANCEL EXPORT") { cancelExport() })
 
         status = TextView(this).apply {
             text = "AURIX Core Online"
@@ -382,13 +314,10 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             setPadding(8, 20, 8, 12)
             gravity = Gravity.CENTER
         }
-
         content.addView(status)
-
         scroll.addView(content)
         root.addView(scroll)
         setContentView(root)
-
         refreshTimeline()
     }
 
@@ -396,34 +325,22 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         content: LinearLayout,
         title: String,
         initial: Int,
-        onVolumeChanged: (Float) -> Unit
+        onChanged: (Float) -> Unit
     ) {
-        val volumeLabel = label("$title: $initial%")
-        content.addView(volumeLabel)
-
-        val slider = SeekBar(this).apply {
+        val valueLabel = label("$title: $initial%")
+        content.addView(valueLabel)
+        content.addView(SeekBar(this).apply {
             max = 100
             progress = initial
-
-            setOnSeekBarChangeListener(
-                object : SeekBar.OnSeekBarChangeListener {
-
-                    override fun onProgressChanged(
-                        seekBar: SeekBar?,
-                        progress: Int,
-                        fromUser: Boolean
-                    ) {
-                        volumeLabel.text = "$title: $progress%"
-                        onVolumeChanged(progress / 100f)
-                    }
-
-                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    valueLabel.text = "$title: $progress%"
+                    onChanged(progress / 100f)
                 }
-            )
-        }
-
-        content.addView(slider)
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
     }
 
     private fun generateScript(topic: String) {
@@ -431,283 +348,148 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             toast("Enter a topic first")
             return
         }
-
         if (BuildConfig.GEMINI_API_KEY.isBlank()) {
             toast("Gemini API key not configured")
             return
         }
-
         setStatus("Gemini API connection is not implemented in this screen.")
         toast("Gemini API connection needs to be configured")
     }
 
     private fun generateScenes() {
         val script = scriptInput.text.toString().trim()
-
         if (script.isEmpty()) {
             toast("Enter script first")
             return
         }
-
         scenes.clear()
-
-        val sentences = script
-            .split(Regex("(?<=[.!?।])\\s+"))
-            .filter { it.isNotBlank() }
-
-        val chunks = sentences.chunked(
-            maxOf(1, (sentences.size + 5) / 6)
-        )
-
+        val sentences = script.split(Regex("(?<=[.!?।])\\s+")).filter { it.isNotBlank() }
+        val chunks = sentences.chunked(maxOf(1, (sentences.size + 5) / 6))
         chunks.forEachIndexed { index, lines ->
-            scenes.add(
-                Scene(
-                    title = "Scene ${index + 1}",
-                    narration = lines.joinToString(" ")
-                )
-            )
+            scenes.add(Scene("Scene ${index + 1}", lines.joinToString(" ")))
         }
-
         refreshTimeline()
         setStatus("${scenes.size} scenes created")
     }
 
     private fun addScene() {
-        scenes.add(
-            Scene(
-                title = "Scene ${scenes.size + 1}",
-                narration = "Enter narration for this scene"
-            )
-        )
-
+        scenes.add(Scene("Scene ${scenes.size + 1}", "Enter narration for this scene"))
         refreshTimeline()
     }
 
     private fun refreshTimeline() {
+        if (!::timeline.isInitialized) return
         timeline.removeAllViews()
-
-        timeline.addView(
-            label("VIDEO TRACK • ${videoClips.size} CLIPS")
-        )
-
-        if (videoClips.isEmpty()) {
-            timeline.addView(trackBlock("No video clips imported"))
-        }
+        timeline.addView(label("VIDEO TRACK • ${videoClips.size} CLIPS"))
+        if (videoClips.isEmpty()) timeline.addView(trackBlock("No video clips imported"))
 
         videoClips.forEachIndexed { index, clip ->
-
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(10, 10, 10, 10)
-                setBackgroundColor(Color.rgb(34, 46, 72))
-            }
-
-            item.addView(
-                TextView(this).apply {
-                    text = "${index + 1}. ${clip.title}"
-                    textSize = 15f
-                    setTextColor(cyan)
-                }
-            )
-
-            item.addView(
-                TextView(this).apply {
-                    text = "Duration: ${clip.durationMs / 1000}s\n" +
-                        "Trim: ${clip.trimStartMs / 1000}s - " +
-                        "${clip.trimEndMs / 1000}s"
-                    textSize = 12f
-                    setTextColor(white)
-                }
-            )
-
-            val controls = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-
-            controls.addView(smallButton("TRIM") {
-                showClipTrimDialog(index)
-            })
-
-            controls.addView(smallButton("UP") {
-                moveVideoClip(index, -1)
-            })
-
-            controls.addView(smallButton("DOWN") {
-                moveVideoClip(index, 1)
-            })
-
+            val item = trackItem("${index + 1}. ${clip.title}",
+                "Duration: ${clip.durationMs / 1000}s • Trim: ${clip.trimStartMs / 1000}s - ${clip.trimEndMs / 1000}s")
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            controls.addView(smallButton("TRIM") { showClipTrimDialog(index) })
+            controls.addView(smallButton("UP") { moveVideoClip(index, -1) })
+            controls.addView(smallButton("DOWN") { moveVideoClip(index, 1) })
             controls.addView(smallButton("DELETE") {
                 videoClips.removeAt(index)
-
                 videoUri = videoClips.firstOrNull()?.uri
-
-                if (videoUri != null) {
-                    playVideo(videoUri!!)
-                } else {
-                    player?.stop()
-                }
-
+                if (videoUri != null) playVideo(videoUri!!) else player?.stop()
                 refreshTimeline()
-                setStatus("Video clip deleted")
             })
-
             item.addView(controls)
-
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-
-            params.setMargins(0, dp(6), 0, dp(6))
-            timeline.addView(item, params)
+            timeline.addView(item)
         }
 
+        timeline.addView(label("OVERLAY TRACK"))
+        timeline.addView(trackBlock(
+            (if (imageOverlayUri != null) "Image/logo added" else "No image overlay") +
+                if (overlayText.isNotBlank()) " • Text: $overlayText" else ""
+        ))
+        timeline.addView(label("FILTER • $selectedFilter"))
         timeline.addView(label("MUSIC TRACK"))
-
-        timeline.addView(
-            trackBlock(
-                if (musicUri == null)
-                    "No music selected"
-                else
-                    "Background music imported"
-            )
-        )
-
+        timeline.addView(trackBlock(if (musicUri == null) "No music selected" else "Background music imported"))
+        timeline.addView(label("VOICE TRACK"))
+        timeline.addView(trackBlock(if (voiceUri == null) "No generated voice audio" else "Narration audio ready"))
         timeline.addView(label("SCENE TRACK"))
 
         scenes.forEachIndexed { index, scene ->
-
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(10, 10, 10, 10)
-                setBackgroundColor(Color.rgb(34, 46, 72))
-            }
-
-            item.addView(
-                TextView(this).apply {
-                    text = "${index + 1}. ${scene.title}"
-                    textSize = 15f
-                    setTextColor(cyan)
-                }
-            )
-
-            item.addView(
-                TextView(this).apply {
-                    text = scene.narration
-                    textSize = 13f
-                    setTextColor(white)
-                    maxLines = 3
-                }
-            )
-
-            val controls = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-
-            controls.addView(smallButton("EDIT") {
-                editScene(index)
-            })
-
-            controls.addView(smallButton("DUPLICATE") {
-                duplicateScene(index)
-            })
-
-            controls.addView(smallButton("SPLIT") {
-                splitScene(index)
-            })
-
-            controls.addView(smallButton("UP") {
-                moveScene(index, -1)
-            })
-
-            controls.addView(smallButton("DOWN") {
-                moveScene(index, 1)
-            })
-
+            val item = trackItem("${index + 1}. ${scene.title}", scene.narration)
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            controls.addView(smallButton("EDIT") { editScene(index) })
+            controls.addView(smallButton("DUPLICATE") { duplicateScene(index) })
+            controls.addView(smallButton("SPLIT") { splitScene(index) })
+            controls.addView(smallButton("UP") { moveScene(index, -1) })
+            controls.addView(smallButton("DOWN") { moveScene(index, 1) })
             controls.addView(smallButton("DELETE") {
                 scenes.removeAt(index)
                 refreshTimeline()
             })
-
             item.addView(controls)
+            timeline.addView(item)
+        }
+    }
 
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-
-            params.setMargins(0, dp(6), 0, dp(6))
-            timeline.addView(item, params)
+    private fun trackItem(title: String, description: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 10, 10, 10)
+            setBackgroundColor(Color.rgb(34, 46, 72))
+            addView(TextView(this@YouTubeStudioActivity).apply {
+                text = title
+                textSize = 15f
+                setTextColor(cyan)
+            })
+            addView(TextView(this@YouTubeStudioActivity).apply {
+                text = description
+                textSize = 12f
+                setTextColor(white)
+                maxLines = 4
+            })
         }
     }
 
     private fun moveVideoClip(index: Int, direction: Int) {
-        val newIndex = index + direction
-
-        if (newIndex !in videoClips.indices) return
-
+        val next = index + direction
+        if (next !in videoClips.indices) return
         val clip = videoClips.removeAt(index)
-        videoClips.add(newIndex, clip)
-
+        videoClips.add(next, clip)
         refreshTimeline()
-        setStatus("Video clip order updated")
     }
 
     private fun showClipTrimDialog(index: Int) {
         if (index !in videoClips.indices) return
-
         val clip = videoClips[index]
-
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 12, 24, 12)
         }
-
-        val startInput = EditText(this).apply {
-            hint = "Start time in seconds"
-            inputType = InputType.TYPE_CLASS_NUMBER or
-                InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val start = EditText(this).apply {
+            hint = "Start seconds"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText((clip.trimStartMs / 1000.0).toString())
         }
-
-        val endInput = EditText(this).apply {
-            hint = "End time in seconds"
-            inputType = InputType.TYPE_CLASS_NUMBER or
-                InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val end = EditText(this).apply {
+            hint = "End seconds"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText((clip.trimEndMs / 1000.0).toString())
         }
-
-        layout.addView(startInput)
-        layout.addView(endInput)
-
+        layout.addView(start)
+        layout.addView(end)
         AlertDialog.Builder(this)
             .setTitle("Trim ${clip.title}")
             .setView(layout)
             .setPositiveButton("APPLY") { _, _ ->
-
-                val start = startInput.text.toString()
-                    .toDoubleOrNull() ?: -1.0
-
-                val end = endInput.text.toString()
-                    .toDoubleOrNull() ?: -1.0
-
-                val startMs = (start * 1000).toLong()
-                val endMs = (end * 1000).toLong()
-
-                if (
-                    startMs < 0L ||
-                    endMs <= startMs ||
-                    endMs > clip.durationMs
-                ) {
+                val a = start.text.toString().toDoubleOrNull() ?: -1.0
+                val b = end.text.toString().toDoubleOrNull() ?: -1.0
+                val startMs = (a * 1000).toLong()
+                val endMs = (b * 1000).toLong()
+                if (startMs < 0 || endMs <= startMs || endMs > clip.durationMs) {
                     toast("Invalid trim range")
-                    return@setPositiveButton
+                } else {
+                    clip.trimStartMs = startMs
+                    clip.trimEndMs = endMs
+                    refreshTimeline()
                 }
-
-                clip.trimStartMs = startMs
-                clip.trimEndMs = endMs
-
-                refreshTimeline()
-                setStatus("${clip.title} trim applied")
             }
             .setNegativeButton("CANCEL", null)
             .show()
@@ -715,70 +497,37 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun duplicateScene(index: Int) {
         if (index !in scenes.indices) return
-
-        val original = scenes[index]
-
-        val copy = Scene(
-            title = original.title + " Copy",
-            narration = original.narration,
-            visual = original.visual,
-            clip = original.clip,
-            trimStartMs = original.trimStartMs,
-            trimEndMs = original.trimEndMs
-        )
-
-        scenes.add(index + 1, copy)
+        val s = scenes[index]
+        scenes.add(index + 1, Scene("${s.title} Copy", s.narration, s.visual, s.clip, s.trimStartMs, s.trimEndMs))
         refreshTimeline()
-        setStatus("Scene duplicated")
     }
 
     private fun splitScene(index: Int) {
         if (index !in scenes.indices) return
-
-        val original = scenes[index]
-
-        val words = original.narration
-            .trim()
-            .split(Regex("\\s+"))
-
+        val s = scenes[index]
+        val words = s.narration.trim().split(Regex("\\s+"))
         if (words.size < 2) {
             toast("Scene narration is too short to split")
             return
         }
-
         val middle = words.size / 2
-
-        original.narration = words.take(middle).joinToString(" ")
-
-        val secondScene = Scene(
-            title = original.title + " Part 2",
-            narration = words.drop(middle).joinToString(" "),
-            visual = original.visual,
-            clip = original.clip
-        )
-
-        scenes.add(index + 1, secondScene)
-
+        s.narration = words.take(middle).joinToString(" ")
+        scenes.add(index + 1, Scene("${s.title} Part 2", words.drop(middle).joinToString(" "), s.visual, s.clip))
         refreshTimeline()
-        setStatus("Scene split successfully")
     }
 
     private fun editScene(index: Int) {
         if (index !in scenes.indices) return
-
-        val scene = scenes[index]
-
         val input = EditText(this).apply {
-            setText(scene.narration)
+            setText(scenes[index].narration)
             setTextColor(Color.BLACK)
             minLines = 4
         }
-
         AlertDialog.Builder(this)
-            .setTitle("Edit ${scene.title}")
+            .setTitle("Edit ${scenes[index].title}")
             .setView(input)
             .setPositiveButton("SAVE") { _, _ ->
-                scene.narration = input.text.toString()
+                scenes[index].narration = input.text.toString()
                 refreshTimeline()
             }
             .setNegativeButton("CANCEL", null)
@@ -786,19 +535,94 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun moveScene(index: Int, direction: Int) {
-        val newIndex = index + direction
-
-        if (newIndex !in scenes.indices) return
-
+        val next = index + direction
+        if (next !in scenes.indices) return
         val scene = scenes.removeAt(index)
-        scenes.add(newIndex, scene)
-
+        scenes.add(next, scene)
         refreshTimeline()
+    }
+
+    private fun showOverlayTextDialog() {
+        val input = EditText(this).apply {
+            hint = "Title / subtitle / watermark"
+            setText(overlayText)
+            setTextColor(Color.BLACK)
+            minLines = 2
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Text overlay")
+            .setView(input)
+            .setPositiveButton("APPLY") { _, _ ->
+                overlayText = input.text.toString().trim()
+                refreshTimeline()
+                setStatus("Text overlay updated")
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun showFilterDialog() {
+        val filters = arrayOf("Original", "Black & White", "Negative", "Bright", "Dark", "High Contrast")
+        AlertDialog.Builder(this)
+            .setTitle("Select export filter")
+            .setSingleChoiceItems(filters, filters.indexOf(selectedFilter).coerceAtLeast(0)) { dialog, which ->
+                selectedFilter = filters[which]
+                dialog.dismiss()
+                refreshTimeline()
+                setStatus("$selectedFilter filter selected for export")
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun buildGainProcessors(gain: Float): List<androidx.media3.common.audio.AudioProcessor> {
+        val processor = ChannelMixingAudioProcessor()
+        val safeGain = gain.coerceIn(0f, 1f)
+        for (channels in 1..8) {
+            val coefficients = FloatArray(channels * channels)
+            for (i in 0 until channels) coefficients[i * channels + i] = safeGain
+            processor.putChannelMixingMatrix(
+                ChannelMixingMatrix(channels, channels, coefficients)
+            )
+        }
+        return listOf(processor)
+    }
+
+    private fun buildVideoEffects(): List<Effect> {
+        val effects = mutableListOf<Effect>()
+        when (selectedFilter) {
+            "Black & White" -> effects.add(RgbFilter.createGrayscaleFilter())
+            "Negative" -> effects.add(RgbFilter.createInvertedFilter())
+            "Bright" -> effects.add(Brightness(0.18f))
+            "Dark" -> effects.add(Brightness(-0.18f))
+            "High Contrast" -> effects.add(Contrast(0.35f))
+        }
+
+        val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
+        imageOverlayUri?.let { uri ->
+            val settings = StaticOverlaySettings.Builder()
+                .setAlphaScale(0.92f)
+                .setBackgroundFrameAnchor(0.78f, -0.78f)
+                .setScale(0.22f, 0.22f)
+                .build()
+            overlays.add(BitmapOverlay.createStaticBitmapOverlay(this, uri, settings))
+        }
+        if (overlayText.isNotBlank()) {
+            val text = SpannableString(overlayText)
+            text.setSpan(ForegroundColorSpan(Color.WHITE), 0, text.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val settings = StaticOverlaySettings.Builder()
+                .setAlphaScale(1f)
+                .setBackgroundFrameAnchor(0f, -0.78f)
+                .setScale(0.55f, 0.55f)
+                .build()
+            overlays.add(TextOverlay.createStaticTextOverlay(text, settings))
+        }
+        if (overlays.isNotEmpty()) effects.add(OverlayEffect(overlays))
+        return effects
     }
 
     private fun playVideo(uri: Uri) {
         player?.release()
-
         player = ExoPlayer.Builder(this).build().also {
             playerView.player = it
             it.setMediaItem(MediaItem.fromUri(uri))
@@ -810,59 +634,33 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun generateNarrationAudio() {
         val text = scriptInput.text.toString().trim()
-
         if (text.isEmpty()) {
             toast("Enter narration first")
             return
         }
-
-        val folder = File(
-            getExternalFilesDir(Environment.DIRECTORY_MUSIC),
-            "AURIX"
-        )
-
+        val folder = File(getExternalFilesDir(Environment.DIRECTORY_MUSIC), "AURIX")
         if (!folder.exists()) folder.mkdirs()
-
         val output = File(folder, "aurix_narration.wav")
 
-        tts.setOnUtteranceProgressListener(
-            object : UtteranceProgressListener() {
-
-                override fun onStart(utteranceId: String?) {}
-
-                override fun onDone(utteranceId: String?) {
-                    runOnUiThread {
-                        if (output.exists() && output.length() > 0) {
-                            voiceUri = Uri.fromFile(output)
-                            setStatus("Hindi narration ready for export")
-                            toast("Voice audio ready")
-                            refreshTimeline()
-                        } else {
-                            setStatus("Narration file was not created")
-                        }
-                    }
-                }
-
-                override fun onError(utteranceId: String?) {
-                    runOnUiThread {
-                        setStatus("Narration generation failed")
-                    }
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                runOnUiThread {
+                    if (output.exists() && output.length() > 0) {
+                        voiceUri = Uri.fromFile(output)
+                        refreshTimeline()
+                        setStatus("Hindi narration ready for export")
+                        toast("Voice audio ready")
+                    } else setStatus("Narration file was not created")
                 }
             }
-        )
-
-        val result = tts.synthesizeToFile(
-            text,
-            null,
-            output,
-            "aurix_narration"
-        )
-
-        if (result == TextToSpeech.SUCCESS) {
-            setStatus("Generating Hindi narration...")
-        } else {
-            toast("TTS generation could not start")
-        }
+            override fun onError(utteranceId: String?) {
+                runOnUiThread { setStatus("Narration generation failed") }
+            }
+        })
+        val result = tts.synthesizeToFile(text, null, output, "aurix_narration")
+        if (result == TextToSpeech.SUCCESS) setStatus("Generating Hindi narration...")
+        else toast("TTS generation could not start")
     }
 
     private fun exportFinal() {
@@ -870,98 +668,61 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             toast("Import video clips first")
             return
         }
-
         if (exporting) {
             toast("Export already running")
             return
         }
-
-        val folder = File(
-            getExternalFilesDir(Environment.DIRECTORY_MOVIES),
-            "AURIX"
-        )
-
+        val folder = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "AURIX")
         if (!folder.exists()) folder.mkdirs()
-
-        val output = File(
-            folder,
-            "AURIX_${System.currentTimeMillis()}.mp4"
-        )
+        val output = File(folder, "AURIX_${System.currentTimeMillis()}.mp4")
 
         try {
             val videoItems = videoClips.map { clip ->
-
-                val clipping =
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(clip.trimStartMs)
-                        .setEndPositionMs(clip.trimEndMs)
-                        .build()
-
-                val mediaItem = MediaItem.Builder()
+                val clipping = MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(clip.trimStartMs)
+                    .setEndPositionMs(clip.trimEndMs)
+                    .build()
+                val media = MediaItem.Builder()
                     .setUri(clip.uri)
                     .setClippingConfiguration(clipping)
                     .build()
-
-                EditedMediaItem.Builder(mediaItem).build()
+                EditedMediaItem.Builder(media)
+                    .setEffects(Effects(buildGainProcessors(videoVolume), buildVideoEffects()))
+                    .build()
             }
 
             val sequences = ArrayList<EditedMediaItemSequence>()
+            sequences.add(EditedMediaItemSequence(videoItems))
 
-            // VIDEO TRACK: clips in timeline order
-            sequences.add(
-                EditedMediaItemSequence(videoItems)
-            )
-
-            // VOICE TRACK
             voiceUri?.let { uri ->
-                val voiceItem = EditedMediaItem.Builder(
-                    MediaItem.fromUri(uri)
-                ).build()
-
-                sequences.add(
-                    EditedMediaItemSequence(
-                        listOf(voiceItem),
-                        false
-                    )
-                )
+                val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(uri))
+                    .setRemoveVideo(true)
+                    .setEffects(Effects(buildGainProcessors(voiceVolume), emptyList()))
+                    .build()
+                sequences.add(EditedMediaItemSequence(listOf(voiceItem), false))
             }
 
-            // MUSIC TRACK
             musicUri?.let { uri ->
-                val musicItem = EditedMediaItem.Builder(
-                    MediaItem.fromUri(uri)
-                ).build()
-
-                sequences.add(
-                    EditedMediaItemSequence(
-                        listOf(musicItem),
-                        true
-                    )
-                )
+                val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(uri))
+                    .setRemoveVideo(true)
+                    .setEffects(Effects(buildGainProcessors(musicVolume), emptyList()))
+                    .build()
+                sequences.add(EditedMediaItemSequence(listOf(musicItem), true))
             }
 
             val composition = Composition.Builder(sequences).build()
-
             transformer = Transformer.Builder(this)
                 .addListener(object : Transformer.Listener {
-
-                    override fun onCompleted(
-                        composition: Composition,
-                        exportResult: ExportResult
-                    ) {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         exporting = false
                         exportHandler.removeCallbacks(progressRunnable)
-
                         exportProgress.progress = 100
                         exportProgressText.text = "Export completed: 100%"
-
                         setStatus("Video saved: ${output.absolutePath}")
                         toast("AURIX video exported successfully")
-
                         transformer = null
                         exportFile = null
                     }
-
                     override fun onError(
                         composition: Composition,
                         exportResult: ExportResult,
@@ -969,10 +730,8 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     ) {
                         exporting = false
                         exportHandler.removeCallbacks(progressRunnable)
-
                         setStatus("Export failed: ${exportException.message}")
                         toast("Export failed")
-
                         output.delete()
                         transformer = null
                         exportFile = null
@@ -982,24 +741,17 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
             exportFile = output
             exporting = true
-
             exportProgress.progress = 0
             exportProgressText.text = "Preparing export..."
-
-            setStatus("Combining ${videoClips.size} video clips...")
-
+            setStatus("Rendering clips, overlays, filters and audio...")
             transformer?.start(composition, output.absolutePath)
-
             exportHandler.post(progressRunnable)
-
         } catch (e: Exception) {
             exporting = false
             exportHandler.removeCallbacks(progressRunnable)
-
             output.delete()
             transformer = null
             exportFile = null
-
             setStatus("Export error: ${e.message}")
             toast("Could not start export")
         }
@@ -1010,100 +762,70 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             toast("No export running")
             return
         }
-
         try {
             transformer?.cancel()
         } catch (e: Exception) {
             setStatus("Cancel error: ${e.message}")
         }
-
         exportHandler.removeCallbacks(progressRunnable)
-
         exporting = false
         transformer = null
-
-        exportFile?.let {
-            if (it.exists()) it.delete()
-        }
-
+        exportFile?.let { if (it.exists()) it.delete() }
         exportFile = null
-
         exportProgress.progress = 0
         exportProgressText.text = "Export cancelled"
-
         setStatus("Export cancelled")
         toast("Export cancelled")
     }
 
-    private fun label(value: String): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            setPadding(4, 8, 4, 8)
-        }
+    private fun label(value: String): TextView = TextView(this).apply {
+        text = value
+        textSize = 12f
+        setTextColor(Color.LTGRAY)
+        setPadding(4, 8, 4, 8)
     }
 
-    private fun trackBlock(value: String): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = 14f
-            setTextColor(white)
-            setPadding(12, 14, 12, 14)
-            setBackgroundColor(Color.rgb(35, 48, 75))
-        }
+    private fun trackBlock(value: String): TextView = TextView(this).apply {
+        text = value
+        textSize = 14f
+        setTextColor(white)
+        setPadding(12, 14, 12, 14)
+        setBackgroundColor(Color.rgb(35, 48, 75))
     }
 
-    private fun edit(hintText: String): EditText {
-        return EditText(this).apply {
-            hint = hintText
-            setTextColor(white)
-            setHintTextColor(Color.GRAY)
-            textSize = 15f
-            setPadding(12, 10, 12, 10)
-            setBackgroundColor(panel)
-        }
+    private fun edit(hintText: String): EditText = EditText(this).apply {
+        hint = hintText
+        setTextColor(white)
+        setHintTextColor(Color.GRAY)
+        textSize = 15f
+        setPadding(12, 10, 12, 10)
+        setBackgroundColor(panel)
     }
 
-    private fun actionButton(
-        title: String,
-        action: () -> Unit
-    ): Button {
-        return Button(this).apply {
+    private fun actionButton(title: String, action: () -> Unit): Button =
+        Button(this).apply {
             text = title
             setTextColor(Color.BLACK)
             textSize = 12f
             setBackgroundColor(cyan)
             isAllCaps = false
             setOnClickListener { action() }
-
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(48)
-            )
-
+            val params = LinearLayout.LayoutParams(-1, dp(48))
             params.setMargins(0, dp(5), 0, dp(5))
             layoutParams = params
         }
-    }
 
-    private fun smallButton(
-        title: String,
-        action: () -> Unit
-    ): Button {
-        return Button(this).apply {
+    private fun smallButton(title: String, action: () -> Unit): Button =
+        Button(this).apply {
             text = title
             textSize = 10f
             isAllCaps = false
             setOnClickListener { action() }
         }
-    }
 
     private fun setStatus(message: String) {
         runOnUiThread {
-            if (::status.isInitialized) {
-                status.text = message
-            }
+            if (::status.isInitialized) status.text = message
         }
     }
 
@@ -1111,25 +833,20 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
-    }
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
-    private fun sectionTitle(value: String): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = 17f
-            setTextColor(cyan)
-            setPadding(4, 20, 4, 10)
-        }
+    private fun sectionTitle(value: String): TextView = TextView(this).apply {
+        text = value
+        textSize = 17f
+        setTextColor(cyan)
+        setPadding(4, 20, 4, 10)
     }
 
     override fun onInit(result: Int) {
         if (result == TextToSpeech.SUCCESS) {
             val languageResult = tts.setLanguage(Locale("hi", "IN"))
-
-            if (
-                languageResult == TextToSpeech.LANG_MISSING_DATA ||
+            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
                 languageResult == TextToSpeech.LANG_NOT_SUPPORTED
             ) {
                 tts.language = Locale.US
@@ -1141,17 +858,11 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         playerView.player = null
         player?.release()
         player = null
-
-        if (exporting) {
-            transformer?.cancel()
-        }
-
+        if (exporting) transformer?.cancel()
         exportHandler.removeCallbacks(progressRunnable)
         transformer = null
-
         tts.stop()
         tts.shutdown()
-
         super.onDestroy()
     }
 }
