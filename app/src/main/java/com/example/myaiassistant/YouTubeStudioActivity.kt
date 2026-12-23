@@ -339,6 +339,9 @@ content.addView(actionButton("REMOVE PIP VIDEO") {
         content.addView(actionButton("SPLIT SCENES FROM SCRIPT") { generateScenes() })
 
         content.addView(sectionTitle("EXPORT"))
+        content.addView(
+    label("OUTPUT • FULL HD 1080p • 1080 × 1920 • VERTICAL 9:16")
+)
         content.addView(actionButton("CREATE COMPLETE VIDEO") { exportFinal() })
         exportProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
