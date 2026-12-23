@@ -71,7 +71,6 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     
     private val scenes = mutableListOf<Scene>()
 
-    private val videoPicker =
         private var voiceUri: Uri? = null
 private var exportFile: File? = null
 
