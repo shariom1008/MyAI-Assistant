@@ -22,6 +22,13 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import java.io.File
 import java.util.Locale
+import android.os.Handler
+import android.os.Looper
+import android.widget.ProgressBar
+import android.speech.tts.UtteranceProgressListener
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.ProgressHolder
 
 class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
 
@@ -69,6 +76,38 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
                 setStatus("Background audio imported")
             }
         }
+        private var voiceUri: Uri? = null
+private var exportFile: File? = null
+
+private lateinit var exportProgress: ProgressBar
+private lateinit var exportProgressText: TextView
+
+private val exportHandler = Handler(Looper.getMainLooper())
+private val progressHolder = ProgressHolder()
+
+private val progressRunnable = object : Runnable {
+    override fun run() {
+        val currentTransformer = transformer ?: return
+
+        try {
+            val state = currentTransformer.getProgress(progressHolder)
+
+            if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                val progress = progressHolder.progress
+                exportProgress.progress = progress
+                exportProgressText.text = "Exporting: $progress%"
+            }
+
+            if (exporting &&
+                state != Transformer.PROGRESS_STATE_NOT_STARTED
+            ) {
+                exportHandler.postDelayed(this, 500)
+            }
+        } catch (e: Exception) {
+            setStatus("Progress error: ${e.message}")
+        }
+    }
+}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
