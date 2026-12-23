@@ -618,8 +618,10 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 .build()
             overlays.add(TextOverlay.createStaticTextOverlay(text, settings))
         }
-        if (overlays.isNotEmpty()) effects.add(OverlayEffect(overlays))
-        return effects
+       if (overlays.isNotEmpty()) {
+    effects.add(OverlayEffect(ImmutableList.copyOf(overlays)))
+}
+return effects
     }
 
     private fun playVideo(uri: Uri) {
