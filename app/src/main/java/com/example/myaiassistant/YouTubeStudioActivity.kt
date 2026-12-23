@@ -1,82 +1,83 @@
+
 package com.example.myaiassistant
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ContentValues
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
-import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
-import android.app.AlertDialog
-import android.content.ContentValues
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import android.speech.tts.UtteranceProgressListener
-import java.io.File
-import android.os.ParcelFileDescriptor
-import java.net.HttpURLConnection
-import java.net.URL
-import android.content.Intent
 import androidx.media3.common.MediaItem
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.EditedMediaItemSequence
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.Transformer
 import androidx.media3.common.MimeTypes
-import android.net.Uri
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ExportException
-import android.widget.SeekBar
-import android.media.MediaMetadataRetriever
-import androidx.media3.transformer.Effects
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import androidx.media3.ui.PlayerView
-/**
- * First offline-friendly AURIX YouTube Studio milestone.
- * This screen creates and saves an editable Shorts script draft and can read
- * the script using Android's installed Hindi TTS voice. It does not claim to
- * research facts, generate video footage, or upload to YouTube yet.
- */
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+
 class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
 
     private lateinit var topicInput: EditText
     private lateinit var scriptInput: EditText
     private lateinit var statusText: TextView
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
     private lateinit var sceneContainer: LinearLayout
 
-data class Scene(
-    val title: String,
-    var narration: String,
-    var visual: String,
-    var clipUri: String? = null
-)
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
 
-private val scenes = mutableListOf<Scene>()
-private val sceneEditors = mutableListOf<Pair<EditText, EditText>>()
-private var pendingSceneIndex = -1
+    data class Scene(
+        val title: String,
+        var narration: String,
+        var visual: String,
+        var clipUri: String? = null
+    )
+
+    private val scenes = mutableListOf<Scene>()
+    private val sceneEditors = mutableListOf<Pair<EditText, EditText>>()
+
+    private var pendingSceneIndex = -1
+
     private var originalVideoVolume = 0.25f
-private var narrationVolume = 1.0f
+    private var narrationVolume = 1f
+
     private var videoPreviewPlayer: ExoPlayer? = null
-private var narrationPreviewPlayer: ExoPlayer? = null
-private var previewPlayerView: PlayerView? = null
-private var previewAudioFiles: List<File>? = null
+    private var narrationPreviewPlayer: ExoPlayer? = null
+    private var previewPlayerView: PlayerView? = null
+
+    private var exportTransformer: Transformer? = null
+    private var exportOutputFile: File? = null
+    private var exportInProgress = false
 
     private val prefs by lazy {
         getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
@@ -90,21 +91,33 @@ private var previewAudioFiles: List<File>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         window.statusBarColor = bg
         window.navigationBarColor = Color.BLACK
+
+        originalVideoVolume = prefs.getFloat("video_volume", 0.25f)
+        narrationVolume = prefs.getFloat("narration_volume", 1f)
+
         tts = TextToSpeech(this, this)
         buildScreen()
     }
 
+    // ---------------------------------------------------------
+    // MAIN SCREEN
+    // ---------------------------------------------------------
+
     private fun buildScreen() {
+
         val scroll = ScrollView(this).apply {
             setBackgroundColor(bg)
             isFillViewport = true
         }
+
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(24), dp(18), dp(28))
         }
+
         scroll.addView(page)
         setContentView(scroll)
 
@@ -117,140 +130,116 @@ private var previewAudioFiles: List<File>? = null
         }
         page.addView(back)
 
-        
-val studioHeader = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-    setPadding(dp(18), dp(20), dp(18), dp(20))
-    background = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(
-            Color.rgb(15, 48, 82),
-            Color.rgb(8, 20, 43),
-            Color.rgb(10, 29, 54)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(20), dp(18), dp(20))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.rgb(15, 48, 82),
+                    Color.rgb(8, 20, 43),
+                    Color.rgb(10, 29, 54)
+                )
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(50, 130, 190))
+            }
+        }
+
+        header.addView(TextView(this).apply {
+            text = "RAHASYA UNLIMITED  •  CREATOR WORKSPACE"
+            textSize = 10f
+            letterSpacing = 0.12f
+            setTextColor(cyan)
+        })
+
+        header.addView(TextView(this).apply {
+            text = "AURIX STUDIO"
+            textSize = 27f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(white)
+            setPadding(0, dp(10), 0, dp(5))
+        })
+
+        header.addView(TextView(this).apply {
+            text = "AI POWERED VIDEO PRODUCTION"
+            textSize = 11f
+            setTextColor(muted)
+        })
+
+        header.addView(TextView(this).apply {
+            text = "●  STUDIO READY       •       SHORTS 9:16"
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(100, 235, 180))
+            setPadding(0, dp(18), 0, 0)
+        })
+
+        page.addView(header, matchWrap().apply {
+            bottomMargin = dp(22)
+        })
+
+        // PROJECT SETUP
+
+        val projectCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = cardBackground()
+        }
+
+        projectCard.addView(sectionTitle("01  /  PROJECT SETUP"))
+
+        projectCard.addView(TextView(this).apply {
+            text = "What are we creating today?"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(white)
+            setPadding(0, dp(10), 0, dp(5))
+        })
+
+        projectCard.addView(TextView(this).apply {
+            text = "Enter your video topic and let AURIX build your script."
+            textSize = 12f
+            setTextColor(muted)
+        })
+
+        topicInput = EditText(this).apply {
+            hint = "Example: Haripurdhar snowfall mystery"
+            setHintTextColor(Color.rgb(115, 139, 170))
+            setTextColor(white)
+            textSize = 14f
+            setSingleLine(false)
+            minLines = 2
+            maxLines = 3
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fieldBackground()
+        }
+
+        projectCard.addView(topicInput, matchWrap().apply {
+            topMargin = dp(16)
+            bottomMargin = dp(12)
+        })
+
+        projectCard.addView(
+            actionButton("✦  GENERATE AI SCRIPT") {
+                val topic = topicInput.text.toString().trim()
+                if (topic.isBlank()) {
+                    topicInput.error = "Enter a topic first"
+                } else {
+                    generateWithGemini(topic)
+                }
+            },
+            matchWrap()
         )
-    ).apply {
-        cornerRadius = dp(18).toFloat()
-        setStroke(dp(1), Color.rgb(50, 130, 190))
-    }
-}
 
-studioHeader.addView(TextView(this).apply {
-    text = "RAHASYA UNLIMITED  •  CREATOR WORKSPACE"
-    textSize = 10f
-    letterSpacing = 0.12f
-    setTextColor(cyan)
-})
+        page.addView(projectCard, matchWrap().apply {
+            bottomMargin = dp(18)
+        })
 
-studioHeader.addView(TextView(this).apply {
-    text = "AURIX STUDIO"
-    textSize = 27f
-    typeface = Typeface.DEFAULT_BOLD
-    letterSpacing = 0.08f
-    setTextColor(white)
-    setPadding(0, dp(10), 0, dp(5))
-})
+        // SCRIPT EDITOR
 
-studioHeader.addView(TextView(this).apply {
-    text = "AI POWERED VIDEO PRODUCTION"
-    textSize = 11f
-    letterSpacing = 0.08f
-    setTextColor(muted)
-})
+        addSection(page, "02  •  SCRIPT EDITOR")
 
-val statusRow = TextView(this).apply {
-    text = "●  STUDIO READY       •       SHORTS 9:16"
-    textSize = 10f
-    typeface = Typeface.DEFAULT_BOLD
-    setTextColor(Color.rgb(100, 235, 180))
-    setPadding(0, dp(18), 0, 0)
-}
-
-studioHeader.addView(statusRow)
-
-page.addView(
-    studioHeader,
-    matchWrap().apply {
-        bottomMargin = dp(22)
-    }
-)
-
-
-        
-val projectCard = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-    setPadding(dp(16), dp(16), dp(16), dp(16))
-    background = cardBackground()
-}
-
-projectCard.addView(TextView(this).apply {
-    text = "01  /  PROJECT SETUP"
-    textSize = 11f
-    typeface = Typeface.DEFAULT_BOLD
-    letterSpacing = 0.08f
-    setTextColor(cyan)
-})
-
-projectCard.addView(TextView(this).apply {
-    text = "What are we creating today?"
-    textSize = 19f
-    typeface = Typeface.DEFAULT_BOLD
-    setTextColor(white)
-    setPadding(0, dp(10), 0, dp(5))
-})
-
-projectCard.addView(TextView(this).apply {
-    text = "Enter your video topic and let AURIX build your script."
-    textSize = 12f
-    setTextColor(muted)
-})
-
-topicInput = EditText(this).apply {
-    hint = "Example: Haripurdhar snowfall mystery"
-    setHintTextColor(Color.rgb(115, 139, 170))
-    setTextColor(white)
-    textSize = 14f
-    setSingleLine(false)
-    minLines = 2
-    maxLines = 3
-    setPadding(dp(14), dp(12), dp(14), dp(12))
-    background = fieldBackground()
-}
-
-projectCard.addView(
-    topicInput,
-    matchWrap().apply {
-        topMargin = dp(16)
-        bottomMargin = dp(12)
-    }
-)
-
-val generate = actionButton("✦  GENERATE AI SCRIPT") {
-    val topic = topicInput.text.toString().trim()
-
-    if (topic.isBlank()) {
-        topicInput.error = "Enter a topic first"
-    } else {
-        generateWithGemini(topic)
-    }
-}
-
-projectCard.addView(generate, matchWrap())
-
-val savedTopic = prefs.getString("draft_topic", "").orEmpty()
-topicInput.setText(savedTopic)
-
-page.addView(
-    projectCard,
-    matchWrap().apply {
-        bottomMargin = dp(22)
-    }
-)
-
-
-page.addView(
-    clearScriptButton,
-    matchWrap().apply { bottomMargin = dp(8) }
-)
         scriptInput = EditText(this).apply {
             hint = "Your Hindi narration will appear here..."
             setHintTextColor(Color.rgb(115, 139, 170))
@@ -261,1216 +250,1398 @@ page.addView(
             setPadding(dp(14), dp(14), dp(14), dp(14))
             background = fieldBackground()
         }
-        val savedScript = prefs.getString("draft_script", "").orEmpty()
-        val savedTopic = prefs.getString("draft_topic", "").orEmpty()
-        topicInput.setText(savedTopic)
-        scriptInput.setText(savedScript)
-        page.addView(scriptInput, matchWrap().apply { bottomMargin = dp(12) })
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(actionButton("SAVE DRAFT") { saveDraft() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(6) })
-        row.addView(actionButton("LISTEN  ▶") { speakScript() }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginStart = dp(6) })
-        page.addView(row, matchWrap().apply { bottomMargin = dp(18) })
+        topicInput.setText(prefs.getString("draft_topic", "").orEmpty())
+        scriptInput.setText(prefs.getString("draft_script", "").orEmpty())
+
+        page.addView(scriptInput, matchWrap().apply {
+            bottomMargin = dp(12)
+        })
+
+        val scriptRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        scriptRow.addView(
+            actionButton("SAVE DRAFT") { saveDraft() },
+            LinearLayout.LayoutParams(0, dp(50), 1f).apply {
+                marginEnd = dp(6)
+            }
+        )
+
+        scriptRow.addView(
+            actionButton("LISTEN  ▶") { speakScript() },
+            LinearLayout.LayoutParams(0, dp(50), 1f).apply {
+                marginStart = dp(6)
+            }
+        )
+
+        page.addView(scriptRow, matchWrap().apply {
+            bottomMargin = dp(8)
+        })
+
         page.addView(
-    actionButton("DOWNLOAD AUDIO  ↓") { downloadAudio() },
-    matchWrap().apply { bottomMargin = dp(18) }
-)
-        addSection(page, "3  •  SCENE MANAGER")
+            actionButton("CLEAR SCRIPT  ✕") { clearScript() },
+            matchWrap().apply { bottomMargin = dp(8) }
+        )
 
-sceneContainer = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-}
+        page.addView(
+            actionButton("DOWNLOAD AUDIO  ↓") { downloadAudio() },
+            matchWrap().apply { bottomMargin = dp(18) }
+        )
 
-page.addView(
-    actionButton("GENERATE SCENES") { generateScenes() },
-    matchWrap()
-)
+        // SCENE MANAGER
 
-page.addView(
-    actionButton("SAVE SCENES") { saveScenes() },
-    matchWrap()
-)
+        addSection(page, "03  •  SCENE MANAGER")
 
-page.addView(
-    actionButton("LOAD SAVED SCENES") { loadScenes() },
-    matchWrap()
-)
-page.addView(
-    actionButton("＋ NEW SCRIPT") { startNewScript() },
-    matchWrap()
-)
-
-page.addView(sceneContainer, matchWrap())
-addSection(page, "AUDIO MIXER")
-val previewControls = LinearLayout(this).apply {
-    orientation = LinearLayout.HORIZONTAL
-    gravity = android.view.Gravity.CENTER
-}
-
-previewControls.addView(
-    actionButton("▶ PLAY") {
-        initializePreviewPlayers()
-        startAudioMixerPreview()
-    },
-    LinearLayout.LayoutParams(0, dp(48), 1f)
-)
-
-previewControls.addView(
-    actionButton("⏸ PAUSE") {
-        videoPreviewPlayer?.pause()
-        narrationPreviewPlayer?.pause()
-    },
-    LinearLayout.LayoutParams(0, dp(48), 1f)
-)
-
-previewControls.addView(
-    actionButton("⏹ STOP") {
-        videoPreviewPlayer?.stop()
-        narrationPreviewPlayer?.stop()
-    },
-    LinearLayout.LayoutParams(0, dp(48), 1f)
-)
-
-page.addView(previewControls, matchWrap())
-previewPlayerView = PlayerView(this).apply {
-    useController = false
-    player = null
-    setBackgroundColor(Color.BLACK)
-}
-
-page.addView(
-    previewPlayerView,
-    LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        dp(220)
-    ).apply {
-        bottomMargin = dp(12)
-    }
-)
-page.addView(TextView(this).apply {
-    text = "🎬 Original Video Audio"
-    textSize = 14f
-    setTextColor(Color.WHITE)
-}, matchWrap())
-
-val videoVolumeSlider = SeekBar(this).apply {
-    max = 100
-    progress = (originalVideoVolume * 100).toInt()
-    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(
-            seekBar: SeekBar?,
-            progress: Int,
-            fromUser: Boolean
-        ) {
-            originalVideoVolume = progress / 100f
-            videoPreviewPlayer?.volume = originalVideoVolume
+        sceneContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-    })
-}
-page.addView(videoVolumeSlider, matchWrap())
 
-page.addView(TextView(this).apply {
-    text = "🎙 Script Narration Volume"
-    textSize = 14f
-    setTextColor(Color.WHITE)
-}, matchWrap())
+        page.addView(
+            actionButton("GENERATE SCENES") { generateScenes() },
+            matchWrap()
+        )
 
-val narrationVolumeSlider = SeekBar(this).apply {
-    max = 100
-    progress = (narrationVolume * 100).toInt()
-    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(
-            seekBar: SeekBar?,
-            progress: Int,
-            fromUser: Boolean
-        ) {
-            narrationVolume = progress / 100f
-            narrationPreviewPlayer?.volume = narrationVolume
+        page.addView(
+            actionButton("SAVE SCENES") { saveScenes() },
+            matchWrap()
+        )
+
+        page.addView(
+            actionButton("LOAD SAVED SCENES") { loadScenes() },
+            matchWrap()
+        )
+
+        page.addView(
+            actionButton("＋ NEW SCRIPT") { startNewScript() },
+            matchWrap()
+        )
+
+        page.addView(sceneContainer, matchWrap())
+
+        // AUDIO MIXER
+
+        addSection(page, "04  •  AUDIO MIXER")
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-    })
-}
 
-page.addView(narrationVolumeSlider, matchWrap())
-page.addView(
-    actionButton("🎬 GENERATE FULL HD VIDEO") {
-        generateFullHdVideo()
-    },
-    matchWrap().apply {
-        topMargin = dp(16)
-        bottomMargin = dp(18)
-    }
-)
+        controls.addView(
+            actionButton("▶ PLAY") {
+                initializePreviewPlayers()
+                startAudioMixerPreview()
+            },
+            LinearLayout.LayoutParams(0, dp(48), 1f)
+        )
 
-        addSection(page, "3  •  PRODUCTION STATUS")
+        controls.addView(
+            actionButton("⏸ PAUSE") {
+                videoPreviewPlayer?.pause()
+                narrationPreviewPlayer?.pause()
+            },
+            LinearLayout.LayoutParams(0, dp(48), 1f)
+        )
+
+        controls.addView(
+            actionButton("⏹ STOP") {
+                videoPreviewPlayer?.stop()
+                narrationPreviewPlayer?.stop()
+            },
+            LinearLayout.LayoutParams(0, dp(48), 1f)
+        )
+
+        page.addView(controls, matchWrap())
+
+        previewPlayerView = PlayerView(this).apply {
+            useController = false
+            player = null
+            setBackgroundColor(Color.BLACK)
+        }
+
+        page.addView(
+            previewPlayerView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(220)
+            ).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(12)
+            }
+        )
+
+        page.addView(TextView(this).apply {
+            text = "🎬 Original Video Audio"
+            textSize = 14f
+            setTextColor(white)
+        }, matchWrap())
+
+        page.addView(
+            createVolumeSlider(originalVideoVolume) { value ->
+                originalVideoVolume = value
+                videoPreviewPlayer?.volume = value
+                prefs.edit().putFloat("video_volume", value).apply()
+            },
+            matchWrap()
+        )
+
+        page.addView(TextView(this).apply {
+            text = "🎙 Script Narration Volume"
+            textSize = 14f
+            setTextColor(white)
+        }, matchWrap())
+
+        page.addView(
+            createVolumeSlider(narrationVolume) { value ->
+                narrationVolume = value
+                narrationPreviewPlayer?.volume = value
+                prefs.edit().putFloat("narration_volume", value).apply()
+            },
+            matchWrap()
+        )
+
+        page.addView(
+            actionButton("🎬 GENERATE FULL HD VIDEO") {
+                generateFullHdVideo()
+            },
+            matchWrap().apply {
+                topMargin = dp(16)
+                bottomMargin = dp(18)
+            }
+        )
+
+        // STATUS
+
+        addSection(page, "05  •  PRODUCTION STATUS")
+
         statusText = TextView(this).apply {
-            text = "Ready. Create a starter script or write your own narration."
+            text = "Ready. Create a script or write your own narration."
             textSize = 12f
             setTextColor(muted)
             setPadding(dp(14), dp(14), dp(14), dp(14))
             background = cardBackground()
         }
-        page.addView(statusText, matchWrap().apply { bottomMargin = dp(12) })
 
-        val roadmap = TextView(this).apply {
-            text = "NEXT MODULES\n\n○ Fact research and source checking\n○ Scene-by-scene visual matching\n○ Automatic 9:16 video rendering\n○ Thumbnail and YouTube metadata\n○ Preview, approval and YouTube upload\n\nCurrent build: local script draft + device TTS only."
+        page.addView(statusText, matchWrap().apply {
+            bottomMargin = dp(12)
+        })
+
+        page.addView(TextView(this).apply {
+            text = "NEXT MODULES\n\n" +
+                "○ Fact research and source checking\n" +
+                "○ Scene-by-scene visual matching\n" +
+                "○ Automatic 9:16 video rendering\n" +
+                "○ Thumbnail and YouTube metadata\n" +
+                "○ Preview, approval and YouTube upload\n\n" +
+                "Current build: script draft + device TTS + video export."
             textSize = 12f
             setTextColor(muted)
             setPadding(dp(14), dp(14), dp(14), dp(14))
             background = cardBackground()
-        }
-        page.addView(roadmap, matchWrap())
+        }, matchWrap())
     }
 
-    private fun makeStarterScript(topic: String): String = """[HOOK — 0–3 sec]
-क्या आप जानते हैं $topic के बारे में एक ऐसी बात, जो आपको हैरान कर सकती है?
+    // ---------------------------------------------------------
+    // GEMINI SCRIPT
+    // ---------------------------------------------------------
 
-[INTRO — 3–8 sec]
-आज हम जानेंगे $topic से जुड़ी कुछ दिलचस्प बातें।
-
-[FACT 1 — 8–20 sec]
-यहाँ पहला verified fact जोड़ें। उसका भरोसेमंद source जरूर check करें।
-
-[FACT 2 — 20–35 sec]
-यहाँ दूसरा verified fact और उससे जुड़ा visual जोड़ें।
-
-[FACT 3 — 35–48 sec]
-यहाँ तीसरा verified fact या रोचक जानकारी जोड़ें।
-
-[ENDING — 48–55 sec]
-आपको इनमें से कौन-सी बात सबसे ज्यादा हैरान करने वाली लगी? Comment में बताइए और ऐसी ही videos के लिए RAHASYA UNLIMITED को subscribe करें।
-
-NOTE: यह editable starter template है, researched/fact-checked final script नहीं।"""
-    @OptIn(UnstableApi::class)
-private fun initializePreviewPlayers() {
-    if (videoPreviewPlayer != null &&
-        narrationPreviewPlayer != null
-    ) return
-
-    videoPreviewPlayer = ExoPlayer.Builder(this).build().apply {
-        volume = originalVideoVolume
-    }
-
-    narrationPreviewPlayer = ExoPlayer.Builder(this).build().apply {
-        volume = narrationVolume
-    }
-
-    previewPlayerView?.player = videoPreviewPlayer
-}
-@OptIn(UnstableApi::class)
-private fun startAudioMixerPreview() {
-
-    val videoPlayer = videoPreviewPlayer ?: return
-    val narrationPlayer = narrationPreviewPlayer ?: return
-
-    // Paused preview ko resume karo
-    if (videoPlayer.mediaItemCount > 0 &&
-        videoPlayer.playbackState != ExoPlayer.STATE_IDLE
-    ) {
-        videoPlayer.play()
-        narrationPlayer.play()
-        return
-    }
-
-    val selectedScenes = scenes.filter {
-        !it.clipUri.isNullOrBlank()
-    }
-
-    if (selectedScenes.isEmpty()) {
-        Toast.makeText(
-            this,
-            "Pehle video clips select karo",
-            Toast.LENGTH_SHORT
-        ).show()
-        return
-    }
-
-    previewAudioFiles = null
-
-    generateSelectedSceneAudio(selectedScenes) { audioFiles ->
-
-        runOnUiThread {
-
-            if (audioFiles == null ||
-                audioFiles.size != selectedScenes.size
-            ) {
-                Toast.makeText(
-                    this,
-                    "Narration audio generation failed",
-                    Toast.LENGTH_SHORT
-                ).show()
-                return@runOnUiThread
-            }
-
-            val videoItems = mutableListOf<MediaItem>()
-
-            for (index in selectedScenes.indices) {
-
-                val videoUri = selectedScenes[index].clipUri
-                    ?: return@runOnUiThread
-
-                val videoDuration = getVideoDurationMs(videoUri)
-                val audioDuration = getAudioDurationMs(audioFiles[index])
-
-                if (videoDuration <= 0L || audioDuration <= 0L) {
-                    return@runOnUiThread
-                }
-
-                var remaining = audioDuration
-
-                while (remaining > 0L) {
-
-                    val clipDuration = minOf(
-                        videoDuration,
-                        remaining
-                    )
-
-                    videoItems.add(
-                        MediaItem.Builder()
-                            .setUri(Uri.parse(videoUri))
-                            .setClippingConfiguration(
-                                MediaItem.ClippingConfiguration.Builder()
-                                    .setEndPositionMs(clipDuration)
-                                    .build()
-                            )
-                            .build()
-                    )
-
-                    remaining -= clipDuration
-                }
-            }
-
-            previewAudioFiles = audioFiles
-
-            videoPlayer.setMediaItems(videoItems)
-
-            narrationPlayer.setMediaItems(
-                audioFiles.map { file ->
-                    MediaItem.fromUri(Uri.fromFile(file))
-                }
-            )
-
-            videoPlayer.prepare()
-            narrationPlayer.prepare()
-
-            videoPlayer.play()
-            narrationPlayer.play()
-        }
-    }
-}
     private fun generateWithGemini(topic: String) {
-    val apiKey = BuildConfig.GEMINI_API_KEY
 
-    if (apiKey.isBlank()) {
-        statusText.text = "Gemini API Key missing. Check GitHub Secrets."
-        return
-    }
+        val apiKey = BuildConfig.GEMINI_API_KEY
 
-    statusText.text = "Gemini AI is creating your Hindi script..."
+        if (apiKey.isBlank()) {
+            statusText.text = "Gemini API Key missing. Check GitHub Secrets."
+            return
+        }
 
-    Thread {
-        var connection: HttpURLConnection? = null
+        statusText.text = "Gemini AI is creating your Hindi script..."
 
-        try {
-            val url = URL(
-                
-"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+        Thread {
+            var connection: HttpURLConnection? = null
+
+            try {
+                val url = URL(
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
                 )
-            connection = url.openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
-connection.connectTimeout = 30000
-connection.readTimeout = 60000
-connection.doOutput = true
 
-connection.setRequestProperty(
-    "Content-Type",
-    "application/json; charset=UTF-8"
-)
+                connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 30000
+                connection.readTimeout = 60000
+                connection.doOutput = true
 
-connection.setRequestProperty("x-goog-api-key", apiKey)
-            val prompt = """
-                Create an original Hindi YouTube Shorts script about: $topic
+                connection.setRequestProperty(
+                    "Content-Type",
+                    "application/json; charset=UTF-8"
+                )
+                connection.setRequestProperty("x-goog-api-key", apiKey)
 
-                Channel: RAHASYA UNLIMITED
-                Language: Natural spoken Hindi.
-                Duration: 50 to 60 seconds.
-                Structure:
-                HOOK
-                INTRO
-                FACT 1
-                FACT 2
-                FACT 3
-                ENDING
+                val prompt = """
+                    Create an original Hindi YouTube Shorts script about: $topic
 
-                Rules:
-                - Write an engaging, suspenseful opening.
-                - Give specific, meaningful information.
-                - Never invent facts, dates or statistics.
-                - If a fact is uncertain, clearly say so.
-                - Suggest a relevant visual for each scene.
-                - Do not use placeholders.
-                - Do not add explanations outside the script.
-            """.trimIndent()
+                    Channel: RAHASYA UNLIMITED
+                    Language: Natural spoken Hindi.
+                    Duration: 50 to 60 seconds.
 
-            val body = JSONObject().apply {
-                put(
-                    "contents",
-                    JSONArray().put(
-                        JSONObject().put(
-                            "parts",
-                            JSONArray().put(
-                                JSONObject().put("text", prompt)
+                    Structure:
+                    HOOK
+                    INTRO
+                    FACT 1
+                    FACT 2
+                    FACT 3
+                    ENDING
+
+                    Rules:
+                    - Write an engaging suspenseful opening.
+                    - Give specific meaningful information.
+                    - Never invent facts, dates or statistics.
+                    - Clearly mention uncertainty.
+                    - Suggest relevant visuals for each scene.
+                    - Do not use placeholders.
+                    - Do not add explanations outside the script.
+                """.trimIndent()
+
+                val body = JSONObject().apply {
+                    put(
+                        "contents",
+                        JSONArray().put(
+                            JSONObject().put(
+                                "parts",
+                                JSONArray().put(
+                                    JSONObject().put("text", prompt)
+                                )
                             )
                         )
                     )
-                )
-            }
-
-            connection.outputStream.use {
-                it.write(body.toString().toByteArray(Charsets.UTF_8))
-            }
-
-            val responseCode = connection.responseCode
-
-            val responseText = (
-                if (responseCode in 200..299) {
-                    connection.inputStream
-                } else {
-                    connection.errorStream
                 }
-            )?.bufferedReader()?.use { it.readText() }.orEmpty()
 
-            if (responseCode !in 200..299) {
-                throw Exception("Gemini API error ($responseCode): $responseText")
+                connection.outputStream.use {
+                    it.write(body.toString().toByteArray(Charsets.UTF_8))
+                }
+
+                val code = connection.responseCode
+
+                val response = (
+                    if (code in 200..299) connection.inputStream
+                    else connection.errorStream
+                )?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+                if (code !in 200..299) {
+                    throw Exception("Gemini API error ($code): $response")
+                }
+
+                val result = JSONObject(response)
+                    .getJSONArray("candidates")
+                    .getJSONObject(0)
+                    .getJSONObject("content")
+                    .getJSONArray("parts")
+                    .getJSONObject(0)
+                    .getString("text")
+
+                runOnUiThread {
+                    scriptInput.setText(result.trim())
+                    statusText.text =
+                        "Gemini script created. Verify facts and sources before publishing."
+                }
+
+            } catch (e: Exception) {
+                runOnUiThread {
+                    statusText.text = "Gemini error: ${e.message}"
+                }
+            } finally {
+                connection?.disconnect()
             }
-
-            val result = JSONObject(responseText)
-                .getJSONArray("candidates")
-                .getJSONObject(0)
-                .getJSONObject("content")
-                .getJSONArray("parts")
-                .getJSONObject(0)
-                .getString("text")
-
-            runOnUiThread {
-                scriptInput.setText(result.trim())
-                statusText.text =
-                    "Gemini AI script created. Verify facts and sources before publishing."
-            }
-
-        } catch (e: Exception) {
-            runOnUiThread {
-                statusText.text = "Gemini error: ${e.message}"
-            }
-        } finally {
-            connection?.disconnect()
-        }
-    }.start()
+        }.start()
     }
 
+    // ---------------------------------------------------------
+    // DRAFT MANAGEMENT
+    // ---------------------------------------------------------
+
     private fun saveDraft() {
+
         val topic = topicInput.text.toString().trim()
         val script = scriptInput.text.toString().trim()
+
         if (topic.isBlank() || script.isBlank()) {
             Toast.makeText(this, "Enter a topic and script first", Toast.LENGTH_SHORT).show()
             return
         }
+
         prefs.edit()
             .putString("draft_topic", topic)
             .putString("draft_script", script)
             .putLong("draft_saved_at", System.currentTimeMillis())
             .apply()
-        statusText.text = "Draft saved on this phone. You can reopen it from AURIX YouTube Studio."
-        Toast.makeText(this, "YouTube Shorts draft saved", Toast.LENGTH_SHORT).show()
+
+        statusText.text = "Draft saved on this phone."
+
+        Toast.makeText(this, "Draft saved", Toast.LENGTH_SHORT).show()
     }
 
-private fun getCleanNarration(rawScript: String): String {
-    val lines = rawScript.lines()
-    val narration = StringBuilder()
-    var insideVisual = false
-    var insideVoiceover = false
+    private fun clearScript() {
 
-    for (line in lines) {
-        val s = line.trim()
+        AlertDialog.Builder(this)
+            .setTitle("CLEAR SCRIPT?")
+            .setMessage("Current topic, script and generated scenes will be cleared.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("CLEAR") { _, _ ->
 
-        if (s.isBlank()) continue
+                topicInput.text.clear()
+                scriptInput.text.clear()
 
-        if (s.contains("विजुअल", ignoreCase = true) ||
-            s.contains("VISUAL", ignoreCase = true)) {
-            insideVisual = true
-            insideVoiceover = false
-            continue
+                scenes.clear()
+                sceneEditors.clear()
+                sceneContainer.removeAllViews()
+
+                prefs.edit()
+                    .remove("draft_topic")
+                    .remove("draft_script")
+                    .apply()
+
+                statusText.text = "Script and current scenes cleared."
+            }
+            .show()
+    }
+
+    private fun startNewScript() {
+
+        topicInput.text.clear()
+        scriptInput.text.clear()
+
+        scenes.clear()
+        sceneEditors.clear()
+        sceneContainer.removeAllViews()
+
+        statusText.text = "New project started. Enter a new topic."
+
+        Toast.makeText(this, "New project ready", Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------------------------------------------------------
+    // NARRATION
+    // ---------------------------------------------------------
+
+    private fun getCleanNarration(rawScript: String): String {
+
+        val narration = StringBuilder()
+        var insideVisual = false
+        var insideVoiceover = false
+
+        for (line in rawScript.lines()) {
+
+            val s = line.trim()
+            if (s.isBlank()) continue
+
+            if (s.contains("VISUAL", true) ||
+                s.contains("विजुअल", true)
+            ) {
+                insideVisual = true
+                insideVoiceover = false
+                continue
+            }
+
+            if (s.contains("VOICEOVER", true) ||
+                s.contains("वॉइसओवर", true)
+            ) {
+                insideVisual = false
+                insideVoiceover = true
+
+                val content = s.substringAfter(":", "").trim()
+                if (content.isNotBlank()) narration.appendLine(content)
+                continue
+            }
+
+            if (s.startsWith("[") ||
+                s.startsWith("**[") ||
+                s.startsWith("NOTE:", true)
+            ) {
+                insideVisual = false
+                insideVoiceover = false
+                continue
+            }
+
+            if (insideVisual) continue
+
+            if (insideVoiceover) {
+                narration.appendLine(s)
+            } else if (
+                !s.startsWith("विजुअल") &&
+                !s.startsWith("Visual", true)
+            ) {
+                narration.appendLine(s)
+            }
         }
 
-        if (s.contains("वॉइसओवर", ignoreCase = true) ||
-            s.contains("VOICEOVER", ignoreCase = true)) {
-            insideVisual = false
-            insideVoiceover = true
+        return narration.toString()
+            .replace("**", "")
+            .replace("*", "")
+            .replace("#", "")
+            .replace("_", "")
+            .replace("—", " ")
+            .replace("–", " ")
+            .replace("-", " ")
+            .replace(":", " ")
+            .trim()
+    }
 
-            val content = s.substringAfter(":", "").trim()
-            if (content.isNotBlank()) narration.appendLine(content)
-            continue
+    private fun speakScript() {
+
+        val raw = scriptInput.text.toString().trim()
+
+        if (raw.isBlank()) {
+            Toast.makeText(this, "Write a script first", Toast.LENGTH_SHORT).show()
+            return
         }
 
-        if (s.startsWith("[") ||
-            s.startsWith("**[") ||
-            s.startsWith("NOTE:", ignoreCase = true)) {
-            insideVisual = false
-            insideVoiceover = false
-            continue
+        if (!ttsReady) {
+            statusText.text = "Text-to-speech is initializing."
+            return
         }
 
-        if (insideVisual) continue
+        val narration = getCleanNarration(raw)
 
-        if (insideVoiceover) {
-            narration.appendLine(s)
-        } 
-        else if (!s.startsWith("विजुअल") &&
-         !s.startsWith("Visual")) {
-    narration.appendLine(s)
+        if (narration.isBlank()) {
+            Toast.makeText(this, "No narration text found", Toast.LENGTH_SHORT).show()
+            return
         }
-    }
-return narration.toString()
-    .replace("**", "")
-    .replace("*", "")
-    .replace("#", "")
-    .replace("_", "")
-    .replace("—", " ")
-    .replace("–", " ")
-    .replace("-", " ")
-    .replace(":", " ")
-    .replace("।", "। ")
-    .trim()
-}
 
+        val result = tts?.speak(
+            narration,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "aurix_script_preview"
+        )
 
-private fun speakScript() {
-    val rawScript = scriptInput.text.toString().trim()
-
-    if (rawScript.isBlank()) {
-        Toast.makeText(this, "Write or create a script first", Toast.LENGTH_SHORT).show()
-        return
+        statusText.text =
+            if (result == TextToSpeech.SUCCESS) "Playing Hindi narration."
+            else "Voice preview could not start."
     }
 
-    if (!ttsReady) {
-        statusText.text = "Text-to-speech is initializing. Try again in a moment."
-        return
-    }
+    private fun downloadAudio() {
 
-    val cleanScript = getCleanNarration(rawScript)
+        val raw = scriptInput.text.toString().trim()
 
-    if (cleanScript.isBlank()) {
-        Toast.makeText(this, "No narration text found", Toast.LENGTH_SHORT).show()
-        return
-    }
+        if (raw.isBlank()) {
+            Toast.makeText(this, "Write a script first", Toast.LENGTH_SHORT).show()
+            return
+        }
 
-    val result = tts?.speak(
-        cleanScript,
-        TextToSpeech.QUEUE_FLUSH,
-        null,
-        "aurix_shorts_preview"
-    )
+        if (!ttsReady || tts == null) {
+            Toast.makeText(this, "Hindi voice is not ready", Toast.LENGTH_SHORT).show()
+            return
+        }
 
-    statusText.text = if (result == TextToSpeech.SUCCESS) {
-        "Playing clean Hindi narration preview."
-    } else {
-        "Voice preview could not start."
-    }
-}
+        val narration = getCleanNarration(raw)
 
+        if (narration.isBlank()) {
+            Toast.makeText(this, "No narration found", Toast.LENGTH_SHORT).show()
+            return
+        }
 
-private fun downloadAudio() {
-    val rawScript = scriptInput.text.toString().trim()
+        val fileName = "AURIX_Narration_${System.currentTimeMillis()}.wav"
+        val tempFile = File(cacheDir, fileName)
+        val utteranceId = "aurix_download_${System.currentTimeMillis()}"
 
-    if (rawScript.isBlank()) {
-        Toast.makeText(this, "Write a script first", Toast.LENGTH_SHORT).show()
-        return
-    }
+        statusText.text = "Preparing audio file..."
 
-    if (!ttsReady || tts == null) {
-        Toast.makeText(this, "Hindi voice is not ready", Toast.LENGTH_SHORT).show()
-        return
-    }
-val cleanScript = getCleanNarration(rawScript)
+        tts?.setOnUtteranceProgressListener(
+            object : UtteranceProgressListener() {
 
-    if (cleanScript.isBlank()) {
-        Toast.makeText(this, "No narration found", Toast.LENGTH_SHORT).show()
-        return
-    }
+                override fun onStart(id: String) {}
 
-    val fileName = "AURIX_Narration_${System.currentTimeMillis()}.wav"
-    val tempFile = File(cacheDir, fileName)
-    val outputDescriptor = ParcelFileDescriptor.open(
-    tempFile,
-    ParcelFileDescriptor.MODE_CREATE or
-    ParcelFileDescriptor.MODE_READ_WRITE or
-    ParcelFileDescriptor.MODE_TRUNCATE
-)
-    val utteranceId = "aurix_download_audio"
+                override fun onDone(id: String) {
 
-    statusText.text = "Preparing audio file..."
+                    if (id != utteranceId) return
 
-    tts?.setOnUtteranceProgressListener(
-        object : UtteranceProgressListener() {
-            override fun onStart(id: String) {}
+                    try {
+                        saveAudioToDownloads(tempFile, fileName)
 
-            override fun onDone(id: String) {
-                try {
-                    outputDescriptor.close()
-                    val values = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                        put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav")
-                        put(
-                            MediaStore.MediaColumns.RELATIVE_PATH,
-                            Environment.DIRECTORY_DOWNLOADS + "/AURIX"
-                        )
-                        put(MediaStore.MediaColumns.IS_PENDING, 1)
-                    }
-
-                    val uri = contentResolver.insert(
-                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                        values
-                    ) ?: throw Exception("Could not create download")
-
-                    contentResolver.openOutputStream(uri)?.use { output ->
-                        tempFile.inputStream().use { input ->
-                            input.copyTo(output)
+                        runOnUiThread {
+                            statusText.text = "Audio saved in Downloads/AURIX"
+                            Toast.makeText(
+                                this@YouTubeStudioActivity,
+                                "Audio downloaded successfully",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
-                    } ?: throw Exception("Could not save audio")
 
-                    val complete = ContentValues().apply {
-                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            statusText.text = "Audio save error: ${e.message}"
+                        }
+                    } finally {
+                        tempFile.delete()
                     }
-                    contentResolver.update(uri, complete, null, null)
+                }
+
+                override fun onError(id: String) {
+                    if (id != utteranceId) return
 
                     tempFile.delete()
 
                     runOnUiThread {
-                        statusText.text = "Audio saved in Downloads/AURIX"
-                        Toast.makeText(
-                            this@YouTubeStudioActivity,
-                            "Audio downloaded successfully",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        statusText.text = "Audio could not be saved: ${e.message}"
+                        statusText.text = "Audio generation failed"
                     }
                 }
             }
-
-            override fun onError(id: String) {
-                tempFile.delete()
-                runOnUiThread {
-                    statusText.text = "Audio generation failed"
-                }
-            }
-        }
-    )
-
-    val result = tts?.synthesizeToFile(
-    cleanScript,
-    Bundle(),
-    outputDescriptor,
-    utteranceId
-)
-
-    if (result != TextToSpeech.SUCCESS) {
-        statusText.text = "Audio generation could not start"
-    }
-}
-
-
-private fun generateScenes() {
-    val text = scriptInput.text.toString().trim()
-
-    if (text.isEmpty()) {
-        Toast.makeText(this, "पहले script लिखो", Toast.LENGTH_SHORT).show()
-        return
-    }
-
-    scenes.clear()
-
-    val paragraphs = text.split("\n")
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-
-    val chunks = paragraphs.chunked(
-        (paragraphs.size / 6).coerceAtLeast(1)
-    ).take(6)
-
-    chunks.forEachIndexed { index, lines ->
-        scenes.add(
-            Scene(
-                title = "Scene ${index + 1}",
-                narration = lines.joinToString("\n"),
-                visual = "Create a realistic cinematic vertical 9:16 visual for: ${lines.joinToString(" ")}"
-            )
         )
+
+        val result = tts?.synthesizeToFile(
+            narration,
+            Bundle(),
+            tempFile,
+            utteranceId
+        )
+
+        if (result != TextToSpeech.SUCCESS) {
+            statusText.text = "Audio generation could not start."
+        }
     }
 
-    renderScenes()
-}
-private fun renderScenes() {
-    sceneContainer.removeAllViews()
-    sceneEditors.clear()
+    private fun saveAudioToDownloads(file: File, fileName: String) {
 
-    scenes.forEachIndexed { index, scene ->
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = cardBackground()
+        if (!file.exists() || file.length() == 0L) {
+            throw Exception("Generated audio file is empty")
         }
 
-        val heading = TextView(this).apply {
-            text = scene.title
-            textSize = 17f
-            setTextColor(cyan)
-            setTypeface(null, Typeface.BOLD)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav")
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(
+                    MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/AURIX"
+                )
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
         }
 
-        val narration = EditText(this).apply {
-            setText(scene.narration)
-            hint = "Scene narration"
-            setTextColor(white)
-            setHintTextColor(muted)
-            setSingleLine(false)
-            minLines = 3
-            background = fieldBackground()
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+        val uri = contentResolver.insert(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            values
+        ) ?: throw Exception("Could not create download")
+
+        try {
+            contentResolver.openOutputStream(uri)?.use { output ->
+                file.inputStream().use { input ->
+                    input.copyTo(output)
+                }
+            } ?: throw Exception("Cannot save audio")
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val complete = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                contentResolver.update(uri, complete, null, null)
+            }
+
+        } catch (e: Exception) {
+            contentResolver.delete(uri, null, null)
+            throw e
         }
-
-        val visual = EditText(this).apply {
-            setText(scene.visual)
-            hint = "Visual prompt"
-            setTextColor(white)
-            setHintTextColor(muted)
-            setSingleLine(false)
-            minLines = 3
-            background = fieldBackground()
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-
-        card.addView(heading, matchWrap())
-        card.addView(narration, matchWrap().apply {
-            topMargin = dp(10)
-        })
-        card.addView(
-    actionButton(
-        if (scene.clipUri != null)
-            "VIDEO SELECTED ✓"
-        else
-            "CHOOSE VIDEO FROM GALLERY"
-    ) {
-        pickVideoForScene(index)
-    },
-    matchWrap().apply {
-        topMargin = dp(12)
-    }
-)
-        card.addView(visual, matchWrap().apply {
-            topMargin = dp(10)
-        })
-
-        sceneEditors.add(Pair(narration, visual))
-
-        sceneContainer.addView(card, matchWrap().apply {
-            bottomMargin = dp(12)
-        })
-    }
-}
-private fun saveScenes() {
-    if (scenes.isEmpty()) {
-        Toast.makeText(this, "Pehle Generate Scenes karo", Toast.LENGTH_SHORT).show()
-        return
     }
 
-    val prefs = getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
-    val projects = JSONArray(prefs.getString("saved_projects", "[]"))
+    // ---------------------------------------------------------
+    // SCENE MANAGER
+    // ---------------------------------------------------------
 
-    val sceneArray = JSONArray()
+    private fun generateScenes() {
 
-    scenes.forEachIndexed { index, scene ->
-        val editor = sceneEditors.getOrNull(index)
+        val text = scriptInput.text.toString().trim()
 
-        if (editor != null) {
-            scene.narration = editor.first.text.toString()
-            scene.visual = editor.second.text.toString()
-        }
-
-        val obj = JSONObject()
-        obj.put("title", scene.title)
-        obj.put("narration", scene.narration)
-        obj.put("visual", scene.visual)
-        obj.put("clipUri", scene.clipUri ?: "")
-        sceneArray.put(obj)
-    }
-
-    val project = JSONObject()
-    project.put("topic", topicInput.text.toString().trim())
-    project.put("script", scriptInput.text.toString())
-    project.put("scenes", sceneArray)
-    project.put("savedAt", System.currentTimeMillis())
-
-    projects.put(project)
-
-    prefs.edit()
-        .putString("saved_projects", projects.toString())
-        .apply()
-
-    Toast.makeText(this, "Project saved successfully!", Toast.LENGTH_SHORT).show()
-}private fun loadScenes() {
-    val prefs = getSharedPreferences("aurix_youtube_studio", MODE_PRIVATE)
-
-    val saved = prefs.getString("saved_projects", "[]")
-
-    try {
-        val projects = JSONArray(saved)
-
-        if (projects.length() == 0) {
-            Toast.makeText(this, "No saved projects found", Toast.LENGTH_SHORT).show()
+        if (text.isEmpty()) {
+            Toast.makeText(this, "Pehle script likho", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val names = Array(projects.length()) { i ->
-            val project = projects.getJSONObject(i)
-            val topic = project.optString("topic", "").ifBlank { "Untitled Project" }
-            "Project ${i + 1} — $topic"
+        scenes.clear()
+
+        val paragraphs = text.split("\n")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+        val chunks = paragraphs.chunked(
+            (paragraphs.size / 6).coerceAtLeast(1)
+        ).take(6)
+
+        chunks.forEachIndexed { index, lines ->
+
+            val narration = lines.joinToString("\n")
+
+            scenes.add(
+                Scene(
+                    title = "Scene ${index + 1}",
+                    narration = narration,
+                    visual = "Create a realistic cinematic vertical 9:16 visual for: $narration"
+                )
+            )
         }
 
-        AlertDialog.Builder(this)
-            .setTitle("MY SAVED PROJECTS")
-            .setItems(names) { _, which ->
+        renderScenes()
 
-                val project = projects.getJSONObject(which)
+        statusText.text = "${scenes.size} scenes generated."
+    }
 
-                topicInput.setText(project.optString("topic"))
-                scriptInput.setText(project.optString("script"))
+    private fun renderScenes() {
 
-                scenes.clear()
-                sceneEditors.clear()
+        sceneContainer.removeAllViews()
+        sceneEditors.clear()
 
-                val sceneArray = project.getJSONArray("scenes")
+        scenes.forEachIndexed { index, scene ->
 
-                for (i in 0 until sceneArray.length()) {
-                    val obj = sceneArray.getJSONObject(i)
+            val sceneCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = cardBackground()
+            }
 
-                    scenes.add(
-                        Scene(
-    title = obj.optString("title"),
-    narration = obj.optString("narration"),
-    visual = obj.optString("visual"),
-    clipUri = obj.optString("clipUri", "")
-        .takeIf { it.isNotBlank() }
-)
-                    )
+            sceneCard.addView(TextView(this).apply {
+                text = scene.title
+                textSize = 17f
+                setTextColor(cyan)
+                typeface = Typeface.DEFAULT_BOLD
+            })
+
+            val narration = EditText(this).apply {
+                setText(scene.narration)
+                hint = "Scene narration"
+                setTextColor(white)
+                setHintTextColor(muted)
+                setSingleLine(false)
+                minLines = 3
+                background = fieldBackground()
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+            }
+
+            val visual = EditText(this).apply {
+                setText(scene.visual)
+                hint = "Visual prompt"
+                setTextColor(white)
+                setHintTextColor(muted)
+                setSingleLine(false)
+                minLines = 3
+                background = fieldBackground()
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+            }
+
+            sceneCard.addView(narration, matchWrap().apply {
+                topMargin = dp(10)
+            })
+
+            sceneCard.addView(
+                actionButton(
+                    if (scene.clipUri != null) "VIDEO SELECTED ✓"
+                    else "CHOOSE VIDEO FROM GALLERY"
+                ) {
+                    pickVideoForScene(index)
+                },
+                matchWrap().apply { topMargin = dp(12) }
+            )
+
+            sceneCard.addView(visual, matchWrap().apply {
+                topMargin = dp(10)
+            })
+
+            sceneEditors.add(Pair(narration, visual))
+
+            sceneContainer.addView(sceneCard, matchWrap().apply {
+                bottomMargin = dp(12)
+            })
+        }
+    }
+
+    private fun syncSceneEditors() {
+
+        scenes.forEachIndexed { index, scene ->
+
+            val editor = sceneEditors.getOrNull(index) ?: return@forEachIndexed
+
+            scene.narration = editor.first.text.toString().trim()
+            scene.visual = editor.second.text.toString().trim()
+        }
+    }
+
+    private fun saveScenes() {
+
+        if (scenes.isEmpty()) {
+            Toast.makeText(this, "Pehle Generate Scenes karo", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        syncSceneEditors()
+
+        val projects = JSONArray(prefs.getString("saved_projects", "[]"))
+        val sceneArray = JSONArray()
+
+        scenes.forEach { scene ->
+
+            val obj = JSONObject().apply {
+                put("title", scene.title)
+                put("narration", scene.narration)
+                put("visual", scene.visual)
+                put("clipUri", scene.clipUri ?: "")
+            }
+
+            sceneArray.put(obj)
+        }
+
+        val project = JSONObject().apply {
+            put("topic", topicInput.text.toString().trim())
+            put("script", scriptInput.text.toString())
+            put("scenes", sceneArray)
+            put("savedAt", System.currentTimeMillis())
+        }
+
+        projects.put(project)
+
+        prefs.edit()
+            .putString("saved_projects", projects.toString())
+            .apply()
+
+        Toast.makeText(this, "Project saved successfully!", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun loadScenes() {
+
+        try {
+            val projects = JSONArray(prefs.getString("saved_projects", "[]"))
+
+            if (projects.length() == 0) {
+                Toast.makeText(this, "No saved projects found", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val names = Array(projects.length()) { index ->
+
+                val project = projects.getJSONObject(index)
+                val topic = project.optString("topic", "").ifBlank {
+                    "Untitled Project"
                 }
 
-                renderScenes()
-
-                Toast.makeText(
-                    this,
-                    "Project opened successfully!",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-            .setNegativeButton("CLOSE", null)
-            .show()
-
-    } catch (e: Exception) {
-        Toast.makeText(this, "Load error: ${e.message}", Toast.LENGTH_LONG).show()
-    }
-}
-
-@OptIn(UnstableApi::class)
-private fun generateSceneAudio(
-    index: Int,
-    onComplete: (File?) -> Unit
-) {
-    if (!ttsReady || tts == null) {
-        onComplete(null)
-        return
-    }
-
-    if (index !in scenes.indices) {
-        onComplete(null)
-        return
-    }
-val narration = scenes[index].narration
-    .replace(Regex("""\*\*(.*?)\*\*"""), "$1")
-    .replace(Regex("""\*(.*?)\*"""), "$1")
-    .replace(Regex("""(?m)^#{1,6}\s*"""), "")
-    .replace(Regex("""[`_~]"""), "")
-    .trim()
-
-    if (narration.isBlank()) {
-        onComplete(null)
-        return
-    }
-
-    val audioFile = File(
-        cacheDir,
-        "AURIX_Scene_${index}_${System.currentTimeMillis()}.wav"
-    )
-
-    val utteranceId = "aurix_scene_$index"
-
-    tts?.setOnUtteranceProgressListener(
-        object : UtteranceProgressListener() {
-
-            override fun onStart(id: String) {}
-
-            override fun onDone(id: String) {
-                onComplete(audioFile)
+                "Project ${index + 1} — $topic"
             }
 
-            override fun onError(id: String) {
+            AlertDialog.Builder(this)
+                .setTitle("MY SAVED PROJECTS")
+                .setItems(names) { _, which ->
+
+                    val project = projects.getJSONObject(which)
+
+                    topicInput.setText(project.optString("topic"))
+                    scriptInput.setText(project.optString("script"))
+
+                    scenes.clear()
+                    sceneEditors.clear()
+
+                    val sceneArray = project.getJSONArray("scenes")
+
+                    for (i in 0 until sceneArray.length()) {
+
+                        val obj = sceneArray.getJSONObject(i)
+
+                        scenes.add(
+                            Scene(
+                                title = obj.optString("title"),
+                                narration = obj.optString("narration"),
+                                visual = obj.optString("visual"),
+                                clipUri = obj.optString("clipUri", "")
+                                    .takeIf { it.isNotBlank() }
+                            )
+                        )
+                    }
+
+                    renderScenes()
+
+                    statusText.text = "Project opened successfully."
+                }
+                .setNegativeButton("CLOSE", null)
+                .show()
+
+        } catch (e: Exception) {
+            Toast.makeText(this, "Load error: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // ---------------------------------------------------------
+    // VIDEO GALLERY
+    // ---------------------------------------------------------
+
+    private fun pickVideoForScene(index: Int) {
+
+        pendingSceneIndex = index
+
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+
+        startActivityForResult(intent, 2101)
+    }
+
+    @Deprecated("Using the existing document picker flow")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 2101 &&
+            resultCode == RESULT_OK &&
+            data?.data != null
+        ) {
+
+            val uri = data.data!!
+
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+
+                if (pendingSceneIndex in scenes.indices) {
+
+                    scenes[pendingSceneIndex].clipUri = uri.toString()
+
+                    renderScenes()
+
+                    statusText.text =
+                        "Video selected for Scene ${pendingSceneIndex + 1}"
+                }
+
+            } catch (e: Exception) {
+                statusText.text = "Video selection error: ${e.message}"
+            }
+        }
+
+        pendingSceneIndex = -1
+    }
+
+    // ---------------------------------------------------------
+    // TTS SCENE AUDIO GENERATION
+    // ---------------------------------------------------------
+
+    private fun generateSceneAudio(
+        index: Int,
+        onComplete: (File?) -> Unit
+    ) {
+
+        if (!ttsReady || tts == null || index !in scenes.indices) {
+            onComplete(null)
+            return
+        }
+
+        val narration = scenes[index].narration
+            .replace(Regex("""\*\*(.*?)\*\*"""), "$1")
+            .replace(Regex("""\*(.*?)\*"""), "$1")
+            .replace(Regex("""(?m)^#{1,6}\s*"""), "")
+            .replace(Regex("""[`_~]"""), "")
+            .trim()
+
+        if (narration.isBlank()) {
+            onComplete(null)
+            return
+        }
+
+        val file = File(
+            cacheDir,
+            "AURIX_Scene_${index}_${System.currentTimeMillis()}.wav"
+        )
+
+        val utteranceId = "aurix_scene_${index}_${System.currentTimeMillis()}"
+
+        tts?.setOnUtteranceProgressListener(
+            object : UtteranceProgressListener() {
+
+                override fun onStart(id: String) {}
+
+                override fun onDone(id: String) {
+                    if (id == utteranceId) {
+                        onComplete(if (file.exists() && file.length() > 0) file else null)
+                    }
+                }
+
+                override fun onError(id: String) {
+                    if (id == utteranceId) onComplete(null)
+                }
+            }
+        )
+
+        val result = tts?.synthesizeToFile(
+            narration,
+            Bundle(),
+            file,
+            utteranceId
+        )
+
+        if (result != TextToSpeech.SUCCESS) {
+            onComplete(null)
+        }
+    }
+
+    private fun generateSelectedSceneAudio(
+        selectedScenes: List<Scene>,
+        position: Int = 0,
+        audioFiles: MutableList<File> = mutableListOf(),
+        onComplete: (List<File>?) -> Unit
+    ) {
+
+        if (position >= selectedScenes.size) {
+            onComplete(audioFiles)
+            return
+        }
+
+        val sceneIndex = scenes.indexOfFirst {
+            it === selectedScenes[position]
+        }
+
+        if (sceneIndex == -1) {
+            onComplete(null)
+            return
+        }
+
+        generateSceneAudio(sceneIndex) { file ->
+
+            if (file == null) {
                 onComplete(null)
+                return@generateSceneAudio
+            }
+
+            audioFiles.add(file)
+
+            generateSelectedSceneAudio(
+                selectedScenes,
+                position + 1,
+                audioFiles,
+                onComplete
+            )
+        }
+    }
+
+    // ---------------------------------------------------------
+    // AUDIO MIXER PREVIEW
+    // ---------------------------------------------------------
+
+    private fun initializePreviewPlayers() {
+
+        if (videoPreviewPlayer == null) {
+            videoPreviewPlayer = ExoPlayer.Builder(this).build().apply {
+                volume = originalVideoVolume
             }
         }
-    )
 
-    val result = tts?.synthesizeToFile(
-        narration,
-        Bundle(),
-        audioFile,
-        utteranceId
-    )
-
-    if (result != TextToSpeech.SUCCESS) {
-        onComplete(null)
-    }
-}
-private fun generateAllSceneAudio(
-    index: Int = 0,
-    audioFiles: MutableList<File> = mutableListOf(),
-    onComplete: (List<File>?) -> Unit
-) {
-    if (index >= scenes.size) {
-        onComplete(audioFiles)
-        return
-    }
-
-    generateSceneAudio(index) { file ->
-
-        if (file == null) {
-            onComplete(null)
-            return@generateSceneAudio
+        if (narrationPreviewPlayer == null) {
+            narrationPreviewPlayer = ExoPlayer.Builder(this).build().apply {
+                volume = narrationVolume
+            }
         }
 
-        audioFiles.add(file)
-
-        generateAllSceneAudio(
-            index + 1,
-            audioFiles,
-            onComplete
-        )
-    }
-}
-
-private fun generateSelectedSceneAudio(
-    selectedScenes: List<Scene>,
-    position: Int = 0,
-    audioFiles: MutableList<File> = mutableListOf(),
-    onComplete: (List<File>?) -> Unit
-) {
-    if (position >= selectedScenes.size) {
-        onComplete(audioFiles)
-        return
+        previewPlayerView?.player = videoPreviewPlayer
     }
 
-    val sceneIndex = scenes.indexOfFirst {
-        it === selectedScenes[position]
-    }
+    private fun startAudioMixerPreview() {
 
-    if (sceneIndex == -1) {
-        onComplete(null)
-        return
-    }
+        val videoPlayer = videoPreviewPlayer ?: return
+        val narrationPlayer = narrationPreviewPlayer ?: return
 
-    generateSceneAudio(sceneIndex) { file ->
-
-        if (file == null) {
-            onComplete(null)
-            return@generateSceneAudio
+        if (videoPlayer.mediaItemCount > 0 &&
+            videoPlayer.playbackState != ExoPlayer.STATE_IDLE
+        ) {
+            videoPlayer.play()
+            narrationPlayer.play()
+            return
         }
 
-        audioFiles.add(file)
+        syncSceneEditors()
 
-        generateSelectedSceneAudio(
-            selectedScenes,
-            position + 1,
-            audioFiles,
-            onComplete
-        )
+        val selectedScenes = scenes.filter {
+            !it.clipUri.isNullOrBlank()
+        }
+
+        if (selectedScenes.isEmpty()) {
+            Toast.makeText(this, "Pehle video clips select karo", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        statusText.text = "Preparing audio mixer preview..."
+
+        generateSelectedSceneAudio(selectedScenes) { audioFiles ->
+
+            runOnUiThread {
+
+                if (audioFiles == null ||
+                    audioFiles.size != selectedScenes.size
+                ) {
+                    statusText.text = "Narration audio generation failed."
+                    return@runOnUiThread
+                }
+
+                val videoItems = mutableListOf<MediaItem>()
+
+                for (index in selectedScenes.indices) {
+
+                    val videoUri = selectedScenes[index].clipUri
+                        ?: return@runOnUiThread
+
+                    val videoDuration = getVideoDurationMs(videoUri)
+                    val audioDuration = getAudioDurationMs(audioFiles[index])
+
+                    if (videoDuration <= 0L || audioDuration <= 0L) {
+                        statusText.text = "Could not read video/audio duration."
+                        return@runOnUiThread
+                    }
+
+                    var remaining = audioDuration
+
+                    while (remaining > 0L) {
+
+                        val clipDuration = minOf(videoDuration, remaining)
+
+                        videoItems.add(
+                            MediaItem.Builder()
+                                .setUri(Uri.parse(videoUri))
+                                .setClippingConfiguration(
+                                    MediaItem.ClippingConfiguration.Builder()
+                                        .setEndPositionMs(clipDuration)
+                                        .build()
+                                )
+                                .build()
+                        )
+
+                        remaining -= clipDuration
+                    }
+                }
+
+                videoPlayer.setMediaItems(videoItems)
+
+                narrationPlayer.setMediaItems(
+                    audioFiles.map {
+                        MediaItem.fromUri(Uri.fromFile(it))
+                    }
+                )
+
+                videoPlayer.prepare()
+                narrationPlayer.prepare()
+
+                videoPlayer.volume = originalVideoVolume
+                narrationPlayer.volume = narrationVolume
+
+                videoPlayer.play()
+                narrationPlayer.play()
+
+                statusText.text = "Audio mixer preview playing."
+            }
+        }
     }
-}
 
-@OptIn(UnstableApi::class)
-private fun createVolumeEffects(volume: Float): Effects {
-    val processor = ChannelMixingAudioProcessor()
+    // ---------------------------------------------------------
+    // MEDIA DURATION
+    // ---------------------------------------------------------
 
-    processor.putChannelMixingMatrix(
-        ChannelMixingMatrix(
-            1, 1, floatArrayOf(volume)
-        )
-    )
+    private fun getAudioDurationMs(file: File): Long {
 
-    processor.putChannelMixingMatrix(
-        ChannelMixingMatrix(
-            2, 2,
-            floatArrayOf(
-                volume, 0f,
-                0f, volume
+        val retriever = MediaMetadataRetriever()
+
+        return try {
+            retriever.setDataSource(file.absolutePath)
+
+            retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_DURATION
+            )?.toLongOrNull() ?: 0L
+
+        } catch (e: Exception) {
+            0L
+        } finally {
+            retriever.release()
+        }
+    }
+
+    private fun getVideoDurationMs(videoUri: String): Long {
+
+        val retriever = MediaMetadataRetriever()
+
+        return try {
+            retriever.setDataSource(this, Uri.parse(videoUri))
+
+            retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_DURATION
+            )?.toLongOrNull() ?: 0L
+
+        } catch (e: Exception) {
+            0L
+        } finally {
+            retriever.release()
+        }
+    }
+
+    // ---------------------------------------------------------
+    // MEDIA3 AUDIO EFFECTS
+    // ---------------------------------------------------------
+
+    @OptIn(UnstableApi::class)
+    private fun createVolumeEffects(volume: Float): Effects {
+
+        val safeVolume = volume.coerceIn(0f, 1f)
+        val processor = ChannelMixingAudioProcessor()
+
+        processor.putChannelMixingMatrix(
+            ChannelMixingMatrix(
+                1,
+                1,
+                floatArrayOf(safeVolume)
             )
         )
-    )
 
-    return Effects(
-        listOf(processor),
-        emptyList()
-    )
-}
-@OptIn(UnstableApi::class)
-private fun createNarrationSequence(
-    audioFiles: List<File>
-): EditedMediaItemSequence {
-
-    val narrationItems = audioFiles.map { audioFile ->
-
-        val mediaItem = MediaItem.fromUri(
-            Uri.fromFile(audioFile)
+        processor.putChannelMixingMatrix(
+            ChannelMixingMatrix(
+                2,
+                2,
+                floatArrayOf(
+                    safeVolume, 0f,
+                    0f, safeVolume
+                )
+            )
         )
 
-        EditedMediaItem.Builder(mediaItem)
-    .setEffects(createVolumeEffects(narrationVolume))
-    .build()
+        return Effects(
+            listOf(processor),
+            emptyList()
+        )
     }
 
-    return EditedMediaItemSequence(narrationItems)
-}
+    @OptIn(UnstableApi::class)
+    private fun createNarrationSequence(
+        audioFiles: List<File>
+    ): EditedMediaItemSequence {
 
-        
+        val narrationItems = audioFiles.map { file ->
 
-private fun getAudioDurationMs(audioFile: File): Long {
+            val item = MediaItem.fromUri(Uri.fromFile(file))
 
-    val retriever = MediaMetadataRetriever()
-
-    return try {
-        retriever.setDataSource(audioFile.absolutePath)
-
-        retriever.extractMetadata(
-            MediaMetadataRetriever.METADATA_KEY_DURATION
-        )?.toLongOrNull() ?: 0L
-
-    } catch (e: Exception) {
-        0L
-    } finally {
-        retriever.release()
-    }
-}
-
-private fun getVideoDurationMs(videoUri: String): Long {
-
-    val retriever = MediaMetadataRetriever()
-
-    return try {
-        retriever.setDataSource(this, Uri.parse(videoUri))
-
-        retriever.extractMetadata(
-            MediaMetadataRetriever.METADATA_KEY_DURATION
-        )?.toLongOrNull() ?: 0L
-
-    } catch (e: Exception) {
-        0L
-    } finally {
-        retriever.release()
-    }
-}
-
-
-private fun createSyncedVideoItems(
-    selectedScenes: List<Scene>,
-    audioFiles: List<File>
-): List<EditedMediaItem>? {
-
-    if (selectedScenes.size != audioFiles.size) {
-        return null
-    }
-
-    val syncedItems = mutableListOf<EditedMediaItem>()
-
-    for (index in selectedScenes.indices) {
-
-        val scene = selectedScenes[index]
-        val videoUri = scene.clipUri ?: return null
-
-        val videoDuration = getVideoDurationMs(videoUri)
-        val audioDuration = getAudioDurationMs(audioFiles[index])
-
-        if (videoDuration <= 0L || audioDuration <= 0L) {
-            return null
+            EditedMediaItem.Builder(item)
+                .setEffects(createVolumeEffects(narrationVolume))
+                .build()
         }
 
-        var remaining = audioDuration
+        return EditedMediaItemSequence(narrationItems)
+    }
 
-        while (remaining > 0L) {
+    @OptIn(UnstableApi::class)
+    private fun createSyncedVideoItems(
+        selectedScenes: List<Scene>,
+        audioFiles: List<File>
+    ): List<EditedMediaItem>? {
 
-            val clipDuration = minOf(
-                videoDuration,
-                remaining
-            )
+        if (selectedScenes.size != audioFiles.size) return null
 
-            val mediaItem = MediaItem.Builder()
-                .setUri(Uri.parse(videoUri))
-                .setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setEndPositionMs(clipDuration)
+        val syncedItems = mutableListOf<EditedMediaItem>()
+
+        for (index in selectedScenes.indices) {
+
+            val videoUri = selectedScenes[index].clipUri ?: return null
+
+            val videoDuration = getVideoDurationMs(videoUri)
+            val audioDuration = getAudioDurationMs(audioFiles[index])
+
+            if (videoDuration <= 0L || audioDuration <= 0L) return null
+
+            var remaining = audioDuration
+
+            while (remaining > 0L) {
+
+                val clipDuration = minOf(videoDuration, remaining)
+
+                val mediaItem = MediaItem.Builder()
+                    .setUri(Uri.parse(videoUri))
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setEndPositionMs(clipDuration)
+                            .build()
+                    )
+                    .build()
+
+                syncedItems.add(
+                    EditedMediaItem.Builder(mediaItem)
+                        .setRemoveAudio(false)
+                        .setEffects(createVolumeEffects(originalVideoVolume))
                         .build()
                 )
-                .build()
 
-            syncedItems.add(
-                EditedMediaItem.Builder(mediaItem)
-    .setRemoveAudio(false)
-    .setEffects(createVolumeEffects(originalVideoVolume))
-    .build()
-            )
-
-            remaining -= clipDuration
-        }
-    }
-
-    return syncedItems
-}
-
-private fun prepareMixedComposition(
-    selectedScenes: List<Scene>,
-    onReady: (Composition?, List<File>?) -> Unit
-) {
-    generateSelectedSceneAudio(selectedScenes) { audioFiles ->
-
-        if (audioFiles == null) {
-            runOnUiThread {
-                statusText.text =
-                    "Narration audio generation failed."
-                onReady(null, null)
+                remaining -= clipDuration
             }
-            return@generateSelectedSceneAudio
         }
 
-        val videoItems = createSyncedVideoItems(
-            selectedScenes,
-            audioFiles
+        return syncedItems
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun createMixedComposition(
+        videoItems: List<EditedMediaItem>,
+        audioFiles: List<File>
+    ): Composition {
+
+        val videoSequence = EditedMediaItemSequence(videoItems)
+        val narrationSequence = createNarrationSequence(audioFiles)
+
+        return Composition.Builder(
+            listOf(videoSequence, narrationSequence)
+        ).build()
+    }
+
+    // ---------------------------------------------------------
+    // FULL HD VIDEO EXPORT
+    // ---------------------------------------------------------
+
+    @OptIn(UnstableApi::class)
+    private fun generateFullHdVideo() {
+
+        if (exportInProgress) {
+            Toast.makeText(this, "Export already in progress", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        syncSceneEditors()
+
+        val selectedScenes = scenes.filter {
+            !it.clipUri.isNullOrBlank()
+        }
+
+        if (selectedScenes.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Pehle Gallery se video select karo",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        if (!ttsReady) {
+            Toast.makeText(this, "Hindi TTS is not ready", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        exportInProgress = true
+
+        val outputFile = File(
+            cacheDir,
+            "AURIX_Video_${System.currentTimeMillis()}.mp4"
         )
 
-        if (videoItems == null) {
+        exportOutputFile = outputFile
+
+        statusText.text = "Generating scene narration..."
+
+        generateSelectedSceneAudio(selectedScenes) { audioFiles ->
+
             runOnUiThread {
-                statusText.text =
-                    "Scene audio/video sync failed."
-                onReady(null, audioFiles)
+
+                if (audioFiles == null ||
+                    audioFiles.size != selectedScenes.size
+                ) {
+                    finishExportFailure("Narration audio generation failed.")
+                    return@runOnUiThread
+                }
+
+                statusText.text = "Synchronizing video and narration..."
+
+                val videoItems = createSyncedVideoItems(
+                    selectedScenes,
+                    audioFiles
+                )
+
+                if (videoItems == null) {
+                    finishExportFailure("Scene audio/video synchronization failed.")
+                    return@runOnUiThread
+                }
+
+                try {
+
+                    val composition = createMixedComposition(
+                        videoItems,
+                        audioFiles
+                    )
+
+                    statusText.text = "Full HD video rendering started..."
+
+                    val listener = object : Transformer.Listener {
+
+                        override fun onCompleted(
+                            composition: Composition,
+                            exportResult: ExportResult
+                        ) {
+                            saveExportedVideo(outputFile)
+                        }
+
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException
+                        ) {
+                            finishExportFailure(
+                                "Video rendering failed: ${exportException.message}"
+                            )
+                        }
+                    }
+
+                    val transformer = Transformer.Builder(this)
+                        .setVideoMimeType(MimeTypes.VIDEO_H264)
+                        .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                        .addListener(listener)
+                        .build()
+
+                    exportTransformer = transformer
+
+                    transformer.start(
+                        composition,
+                        outputFile.absolutePath
+                    )
+
+                } catch (e: Exception) {
+                    finishExportFailure("Export error: ${e.message}")
+                }
             }
-            return@generateSelectedSceneAudio
-        }
-
-        val composition = createMixedComposition(
-            videoItems,
-            audioFiles
-        )
-
-        runOnUiThread {
-            onReady(composition, audioFiles)
         }
     }
-}
 
-private fun createMixedComposition(
-    videoItems: List<EditedMediaItem>,
-    audioFiles: List<File>
-): Composition {
+    private fun saveExportedVideo(outputFile: File) {
 
-    val videoSequence =
-        EditedMediaItemSequence(videoItems)
+        try {
 
-    val narrationSequence =
-        createNarrationSequence(audioFiles)
+            if (!outputFile.exists() || outputFile.length() == 0L) {
+                throw Exception("Exported video is empty")
+            }
 
-    return Composition.Builder(
-        listOf(videoSequence, narrationSequence)
-    ).build()
-}
+            val values = ContentValues().apply {
+                put(
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    outputFile.name
+                )
+                put(
+                    MediaStore.MediaColumns.MIME_TYPE,
+                    "video/mp4"
+                )
 
-private fun generateFullHdVideo() {
-
-    val selectedScenes = scenes.filter {
-        !it.clipUri.isNullOrBlank()
-    }
-
-    if (selectedScenes.isEmpty()) {
-        Toast.makeText(
-            this,
-            "Pehle Gallery se video select karo",
-            Toast.LENGTH_LONG
-        ).show()
-        return
-    }
-
-    val editedItems = selectedScenes.map { scene ->
-
-        val mediaItem = MediaItem.fromUri(
-            Uri.parse(scene.clipUri!!)
-        )
-
-        EditedMediaItem.Builder(mediaItem)
-            .setRemoveAudio(false)
-            .build()
-    }
-
-val videoSequence = EditedMediaItemSequence(editedItems)
-    val composition = Composition.Builder(videoSequence).build()
-
-    val outputFile = File(
-        cacheDir,
-        "AURIX_Video_${System.currentTimeMillis()}.mp4"
-    )
-
-    statusText.text = "Video rendering started... Please wait."
-
-    val listener = object : Transformer.Listener {
-
-        override fun onCompleted(
-            composition: Composition,
-            exportResult: ExportResult
-        ) {
-            try {
-                val values = ContentValues().apply {
-                    put(
-                        MediaStore.MediaColumns.DISPLAY_NAME,
-                        outputFile.name
-                    )
-                    put(
-                        MediaStore.MediaColumns.MIME_TYPE,
-                        "video/mp4"
-                    )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(
                         MediaStore.MediaColumns.RELATIVE_PATH,
                         Environment.DIRECTORY_MOVIES + "/AURIX"
                     )
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        put(MediaStore.MediaColumns.IS_PENDING, 1)
-                    }
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
+            }
 
-                val uri = contentResolver.insert(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    values
-                ) ?: throw Exception("Video save failed")
+            val uri = contentResolver.insert(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                values
+            ) ?: throw Exception("Video save failed")
+
+            try {
 
                 contentResolver.openOutputStream(uri)?.use { output ->
                     outputFile.inputStream().use { input ->
@@ -1485,170 +1656,172 @@ val videoSequence = EditedMediaItemSequence(editedItems)
                     contentResolver.update(uri, complete, null, null)
                 }
 
-                outputFile.delete()
-
-                statusText.text =
-                    "Video exported successfully! Movies/AURIX"
-
-                Toast.makeText(
-                    this@YouTubeStudioActivity,
-                    "AURIX Video Ready!",
-                    Toast.LENGTH_LONG
-                ).show()
-
             } catch (e: Exception) {
-                statusText.text =
-                    "Video save error: ${e.message}"
+                contentResolver.delete(uri, null, null)
+                throw e
             }
+
+            outputFile.delete()
+
+            exportInProgress = false
+            exportTransformer = null
+            exportOutputFile = null
+
+            statusText.text = "Video exported successfully! Movies/AURIX"
+
+            Toast.makeText(
+                this,
+                "AURIX Video Ready!",
+                Toast.LENGTH_LONG
+            ).show()
+
+        } catch (e: Exception) {
+            finishExportFailure("Video save error: ${e.message}")
+        }
+    }
+
+    private fun finishExportFailure(message: String) {
+
+        exportInProgress = false
+
+        exportOutputFile?.delete()
+        exportOutputFile = null
+        exportTransformer = null
+
+        if (::statusText.isInitialized) {
+            statusText.text = message
         }
 
-        override fun onError(
-            composition: Composition,
-            exportResult: ExportResult,
-            exportException: ExportException
-        ) {
-            statusText.text =
-                "Video rendering failed: ${exportException.message}"
-        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
-    try {
-        val transformer = Transformer.Builder(this)
-            .setVideoMimeType(MimeTypes.VIDEO_H264)
-            .addListener(listener)
-            .build()
-        
-prepareMixedComposition(selectedScenes) { mixedComposition, audioFiles ->
+    // ---------------------------------------------------------
+    // TTS INITIALIZATION
+    // ---------------------------------------------------------
 
-    if (mixedComposition == null) {
-        statusText.text = "Audio/Video preparation failed."
-        return@prepareMixedComposition
-    }
-
-    try {
-        transformer.start(
-            mixedComposition,
-            outputFile.absolutePath
-        )
-    } catch (e: Exception) {
-        statusText.text = "Export error: ${e.message}"
-    }
-}
-
-
-    } catch (e: Exception) {
-        statusText.text = "Export error: ${e.message}"
-    }
-}
-
-private fun startNewScript() {
-    topicInput.text.clear()
-    scriptInput.text.clear()
-    scenes.clear()
-    sceneEditors.clear()
-    sceneContainer.removeAllViews()
-
-    statusText.text = "New project started. Enter a new topic."
-
-    Toast.makeText(this, "New project ready!", Toast.LENGTH_SHORT).show()
-}
     override fun onInit(status: Int) {
+
         if (status == TextToSpeech.SUCCESS) {
+
             val result = tts?.setLanguage(Locale("hi", "IN"))
-            ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
-            if (!ttsReady) runOnUiThread {
-                if (::statusText.isInitialized) statusText.text = "Hindi TTS voice is not installed/supported on this phone. Install a Hindi voice in Android Text-to-Speech settings."
+
+            ttsReady =
+                result != TextToSpeech.LANG_MISSING_DATA &&
+                result != TextToSpeech.LANG_NOT_SUPPORTED
+
+            if (!ttsReady) {
+                runOnUiThread {
+                    if (::statusText.isInitialized) {
+                        statusText.text =
+                            "Hindi TTS voice is not installed or supported. Install a Hindi voice in Android Text-to-Speech settings."
+                    }
+                }
             }
+
+        } else {
+            ttsReady = false
         }
     }
+
+    // ---------------------------------------------------------
+    // CLEANUP
+    // ---------------------------------------------------------
 
     override fun onDestroy() {
-    videoPreviewPlayer?.release()
-    videoPreviewPlayer = null
 
-    narrationPreviewPlayer?.release()
-    narrationPreviewPlayer = null
+        videoPreviewPlayer?.release()
+        videoPreviewPlayer = null
 
-    previewPlayerView?.player = null
-    previewPlayerView = null
+        narrationPreviewPlayer?.release()
+        narrationPreviewPlayer = null
 
-    tts?.stop()
-    tts?.shutdown()
-    tts = null
+        previewPlayerView?.player = null
+        previewPlayerView = null
 
-    super.onDestroy()
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+
+        if (!exportInProgress) {
+            exportOutputFile?.delete()
+        }
+
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------
+    // UI HELPERS
+    // ---------------------------------------------------------
+
+    private fun createVolumeSlider(
+        initialValue: Float,
+        onChanged: (Float) -> Unit
+    ): SeekBar {
+
+        return SeekBar(this).apply {
+            max = 100
+            progress = (initialValue * 100).toInt()
+
+            setOnSeekBarChangeListener(
+                object : SeekBar.OnSeekBarChangeListener {
+
+                    override fun onProgressChanged(
+                        seekBar: SeekBar?,
+                        progress: Int,
+                        fromUser: Boolean
+                    ) {
+                        onChanged(progress / 100f)
+                    }
+
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                }
+            )
+        }
     }
 
     private fun addSection(parent: LinearLayout, label: String) {
-        parent.addView(TextView(this).apply {
+
+        parent.addView(
+            sectionTitle(label),
+            matchWrap()
+        )
+    }
+
+    private fun sectionTitle(label: String): TextView {
+
+        return TextView(this).apply {
             text = label
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.1f
             setTextColor(cyan)
             setPadding(0, dp(4), 0, dp(9))
-        }, matchWrap())
-    }
-    private fun pickVideoForScene(index: Int) {
-    pendingSceneIndex = index
-
-    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-        addCategory(Intent.CATEGORY_OPENABLE)
-        type = "video/*"
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
     }
 
-    startActivityForResult(intent, 2101)
-}
+    private fun actionButton(
+        label: String,
+        action: () -> Unit
+    ): Button {
 
-override fun onActivityResult(
-    requestCode: Int,
-    resultCode: Int,
-    data: Intent?
-) {
-    super.onActivityResult(requestCode, resultCode, data)
+        return Button(this).apply {
+            text = label
+            textSize = 10f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(white)
 
-    if (requestCode == 2101 &&
-        resultCode == RESULT_OK &&
-        data?.data != null
-    ) {
-        val uri = data.data!!
-
-        try {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-
-            if (pendingSceneIndex in scenes.indices) {
-                scenes[pendingSceneIndex].clipUri = uri.toString()
-
-                renderScenes()
-
-                statusText.text =
-                    "Video selected for Scene ${pendingSceneIndex + 1}"
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.rgb(18, 65, 105))
+                setStroke(dp(1), Color.rgb(55, 160, 220))
             }
-        } catch (e: Exception) {
-            statusText.text = "Video selection error: ${e.message}"
-        }
-    }
 
-    pendingSceneIndex = -1
-}
-
-    private fun actionButton(label: String, action: () -> Unit): Button = Button(this).apply {
-        text = label
-        textSize = 10f
-        isAllCaps = false
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(white)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(12).toFloat()
-            setColor(Color.rgb(18, 65, 105))
-            setStroke(dp(1), Color.rgb(55, 160, 220))
+            setOnClickListener {
+                action()
+            }
         }
-        setOnClickListener { action() }
     }
 
     private fun fieldBackground() = GradientDrawable().apply {
@@ -1668,5 +1841,7 @@ override fun onActivityResult(
         ViewGroup.LayoutParams.WRAP_CONTENT
     )
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
 }
