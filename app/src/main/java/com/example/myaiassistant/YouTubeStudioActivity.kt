@@ -29,9 +29,9 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ProgressHolder
+import androidx.activity.ComponentActivity
 
-class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
-
+class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private val bg = Color.rgb(9, 13, 29)
     private val panel = Color.rgb(20, 27, 48)
     private val cyan = Color.rgb(0, 220, 255)
@@ -755,6 +755,14 @@ content.addView(exportProgressText)
                 tts.language = Locale.US
             }
         }
+    }
+    private fun sectionTitle(value: String): TextView {
+    return TextView(this).apply {
+        text = value
+        textSize = 17f
+        setTextColor(cyan)
+        setPadding(4, 20, 4, 10)
+    }
     }
 
     override fun onDestroy() {
