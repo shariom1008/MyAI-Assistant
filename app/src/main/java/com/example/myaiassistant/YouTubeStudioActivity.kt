@@ -128,7 +128,23 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
         section(content,"01  PROJECT & AI SCRIPT")
         val project=card()
         topic=field("Video topic",2); project.addView(topic,full().apply{bottomMargin=dp(8)})
-        val aiRow=row(); aiRow.addView(button("✦ GENERATE SCRIPT",true){if(topic.text.isNullOrBlank())topic.error="Enter topic" else gemini("Create a compelling 50-60 second Hindi YouTube Shorts script for RAHASYA UNLIMITED about: ${topic.text}. Use HOOK, INTRO, FACT 1, FACT 2, FACT 3, ENDING. Natural spoken Hindi, do not invent facts, mark uncertainty."){script.setText(it);saveDraft();setStatus("AI script ready. Verify facts before publishing.")}",0,1f))
+        val aiRow = row()
+        aiRow.addView(
+            button("✦ GENERATE SCRIPT", true) {
+                if (topic.text.isNullOrBlank()) {
+                    topic.error = "Enter topic"
+                } else {
+                    val prompt = "Create a compelling 50-60 second Hindi YouTube Shorts script for RAHASYA UNLIMITED about: ${topic.text}. Use HOOK, INTRO, FACT 1, FACT 2, FACT 3, ENDING. Natural spoken Hindi, do not invent facts, mark uncertainty."
+                    gemini(prompt) { result ->
+                        script.setText(result)
+                        saveDraft()
+                        setStatus("AI script ready. Verify facts before publishing.")
+                    }
+                }
+            },
+            0,
+            1f
+        )
         aiRow.addView(button("NEW",false){newProject()},0,0.55f); project.addView(aiRow,full())
         content.addView(project,full().apply{bottomMargin=dp(14)})
 
@@ -243,8 +259,24 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
     private fun generateScenes(){val raw=script.text.toString().lines().map{it.trim()}.filter{it.isNotBlank()};if(raw.isEmpty()){toast("Pehle script likho");return};scenes.clear();val chunks=raw.chunked(((raw.size+5)/6).coerceAtLeast(1));chunks.forEachIndexed{i,lines->val n=lines.joinToString("\n");scenes.add(Scene("Scene ${i+1}",n,"Cinematic vertical documentary footage illustrating: $n"))};renderScenes();setStatus("${scenes.size} scenes created. Add a clip to each scene.")}
     private fun addScene(){scenes.add(Scene("Scene ${scenes.size+1}","","Cinematic vertical footage"));renderScenes()}
 
-    private fun pickVideo(){val it=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="video/*";addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)};startActivityForResult(it,2101)}
-    private fun pickMusic(){val it=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="audio/*";addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)};startActivityForResult(it,2102)}
+    private fun pickVideo() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 2101)
+    }
+
+    private fun pickMusic() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 2102)
+    }
+
     @Deprecated("Document picker compatibility")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK)return;val uri=data?.data?:return;try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};when(requestCode){2101->if(pendingScene in scenes.indices){scenes[pendingScene].clipUri=uri.toString();renderScenes();setStatus("Video attached to ${scenes[pendingScene].title}")};2102->{musicUri=uri.toString();prefs.edit().putString("music_uri",musicUri).apply();renderTimeline();setStatus("Music track added")}};pendingScene=-1}
 
