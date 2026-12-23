@@ -642,6 +642,34 @@ private fun exportFinal() {
         toast("Could not start export")
     }
 }
+private fun cancelExport() {
+    if (!exporting) {
+        toast("No export running")
+        return
+    }
+
+    try {
+        transformer?.cancel()
+    } catch (e: Exception) {
+        setStatus("Cancel error: ${e.message}")
+    }
+
+    exportHandler.removeCallbacks(progressRunnable)
+
+    exporting = false
+    transformer = null
+
+    exportFile?.let {
+        if (it.exists()) it.delete()
+    }
+    exportFile = null
+
+    exportProgress.progress = 0
+    exportProgressText.text = "Export cancelled"
+
+    setStatus("Export cancelled")
+    toast("Export cancelled")
+}
     private fun label(value: String): TextView {
         return TextView(this).apply {
             text = value
