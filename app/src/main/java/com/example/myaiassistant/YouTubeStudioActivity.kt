@@ -1241,8 +1241,8 @@ private class VoiceEnhancementAudioProcessor(
         // Soft saturation prevents hard digital clipping after EQ boosts.
         return kotlin.math.tanh(y * 1.15f) / kotlin.math.tanh(1.15f)
     }
-
-    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+    
+        override fun onFlush() {
         lowState.fill(0f)
         midLowState.fill(0f)
     }
