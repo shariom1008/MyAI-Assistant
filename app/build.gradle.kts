@@ -76,8 +76,8 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.18.1@aar")
 
     // Media3 1.4.1 editing, playback, UI and video effects
-    implementation("androidx.media3:media3-transformer:1.4.1")
-    implementation("androidx.media3:media3-exoplayer:1.4.1")
-    implementation("androidx.media3:media3-ui:1.4.1")
-    implementation("androidx.media3:media3-effect:1.4.1")
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
 }
