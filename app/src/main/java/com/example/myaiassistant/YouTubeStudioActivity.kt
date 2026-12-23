@@ -117,20 +117,63 @@ private var previewAudioFiles: List<File>? = null
         }
         page.addView(back)
 
-        page.addView(TextView(this).apply {
-            text = "AI YOUTUBE STUDIO"
-            textSize = 23f
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.08f
-            setTextColor(white)
-        })
-        page.addView(TextView(this).apply {
-            text = "RAHASYA UNLIMITED  •  SHORTS WORKSPACE"
-            textSize = 9f
-            letterSpacing = 0.12f
-            setTextColor(cyan)
-            setPadding(0, dp(5), 0, dp(18))
-        })
+        
+val studioHeader = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(18), dp(20), dp(18), dp(20))
+    background = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(
+            Color.rgb(15, 48, 82),
+            Color.rgb(8, 20, 43),
+            Color.rgb(10, 29, 54)
+        )
+    ).apply {
+        cornerRadius = dp(18).toFloat()
+        setStroke(dp(1), Color.rgb(50, 130, 190))
+    }
+}
+
+studioHeader.addView(TextView(this).apply {
+    text = "RAHASYA UNLIMITED  •  CREATOR WORKSPACE"
+    textSize = 10f
+    letterSpacing = 0.12f
+    setTextColor(cyan)
+})
+
+studioHeader.addView(TextView(this).apply {
+    text = "AURIX STUDIO"
+    textSize = 27f
+    typeface = Typeface.DEFAULT_BOLD
+    letterSpacing = 0.08f
+    setTextColor(white)
+    setPadding(0, dp(10), 0, dp(5))
+})
+
+studioHeader.addView(TextView(this).apply {
+    text = "AI POWERED VIDEO PRODUCTION"
+    textSize = 11f
+    letterSpacing = 0.08f
+    setTextColor(muted)
+})
+
+val statusRow = TextView(this).apply {
+    text = "●  STUDIO READY       •       SHORTS 9:16"
+    textSize = 10f
+    typeface = Typeface.DEFAULT_BOLD
+    setTextColor(Color.rgb(100, 235, 180))
+    setPadding(0, dp(18), 0, 0)
+}
+
+studioHeader.addView(statusRow)
+
+page.addView(
+    studioHeader,
+    matchWrap().apply {
+        bottomMargin = dp(22)
+    }
+)
+
 
         addSection(page, "1  •  VIDEO TOPIC")
         topicInput = EditText(this).apply {
