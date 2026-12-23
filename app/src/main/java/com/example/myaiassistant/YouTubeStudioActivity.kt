@@ -46,6 +46,7 @@ import com.google.common.collect.ImmutableList
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
+import androidx.media3.effect.Presentation
 
 @OptIn(UnstableApi::class)
 class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
@@ -692,6 +693,14 @@ timeline.addView(
 
     private fun buildVideoEffects(): List<Effect> {
         val effects = mutableListOf<Effect>()
+        // Vertical Full HD 1080p output
+effects.add(
+    Presentation.createForWidthAndHeight(
+        1080,
+        1920,
+        Presentation.LAYOUT_SCALE_TO_FIT
+    )
+)
         when (selectedFilter) {
             "Black & White" -> effects.add(RgbFilter.createGrayscaleFilter())
             "Negative" -> effects.add(RgbFilter.createInvertedFilter())
