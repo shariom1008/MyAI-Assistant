@@ -218,185 +218,447 @@ private val pipVideoPicker =
         buildUI()
     }
 
-    private fun buildUI() {
+        private fun buildUI() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 18, 16, 20)
             setBackgroundColor(bg)
         }
+
         val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        content.addView(TextView(this).apply {
-            text = "AURIX VIDEO STUDIO"
-            textSize = 23f
-            setTextColor(cyan)
-            gravity = Gravity.CENTER
-            setPadding(8, 12, 8, 6)
-        })
-        content.addView(label("RAHASYA UNLIMITED • SHORTS WORKSPACE"))
-        content.addView(sectionTitle("PROJECT"))
-
-        val projectName = edit("Project name")
-        content.addView(projectName)
-        val topic = edit("Enter video topic")
-        content.addView(topic)
-
-        content.addView(actionButton("NEW PROJECT") {
-    scriptInput.setText("")
-    scenes.clear()
-    videoClips.clear()
-
-    videoUri = null
-    musicUri = null
-    voiceUri = null
-    imageOverlayUri = null
-
-    pipVideoUri = null
-    pipScale = 0.30f
-    pipPosition = "Bottom Right"
-
-    overlayText = ""
-    selectedFilter = "Original"
-
-    player?.stop()
-
-    refreshTimeline()
-    setStatus("New project created")
-})
-
-        content.addView(sectionTitle("SCRIPT & NARRATION"))
-        scriptInput = EditText(this).apply {
-            hint = "Paste your Hindi script here..."
-            setTextColor(white)
-            setHintTextColor(Color.GRAY)
-            textSize = 16f
-            minLines = 6
-            gravity = Gravity.TOP
-            setPadding(14, 14, 14, 14)
-            setBackgroundColor(panel)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(28))
         }
-        content.addView(scriptInput)
-        content.addView(actionButton("GENERATE SCENES") { generateScenes() })
-        content.addView(actionButton("PLAY NARRATION") {
-            val text = scriptInput.text.toString().trim()
-            if (text.isNotEmpty()) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "aurix_script")
-            else toast("Enter script first")
-        })
-        content.addView(actionButton("STOP NARRATION") { tts.stop() })
-        content.addView(actionButton("GENERATE NARRATION AUDIO") { generateNarrationAudio() })
 
-        content.addView(sectionTitle("VIDEO PREVIEW"))
+        fun textView(
+            value: String,
+            size: Float,
+            color: Int,
+            bold: Boolean = false
+        ) = TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        fun card(title: String): LinearLayout {
+            val wrapper = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(13), dp(12), dp(13), dp(13))
+                setBackgroundColor(panel)
+            }
+            val params = LinearLayout.LayoutParams(-1, -2)
+            params.bottomMargin = dp(12)
+
+            wrapper.addView(textView(title, 15f, cyan, true))
+            content.addView(wrapper, params)
+            return wrapper
+        }
+
+        fun toolButton(
+            parent: LinearLayout,
+            title: String,
+            action: () -> Unit
+        ) {
+            val button = Button(this).apply {
+                text = title
+                textSize = 10f
+                isAllCaps = false
+                setTextColor(white)
+                setBackgroundColor(Color.rgb(42, 58, 86))
+                setOnClickListener { action() }
+            }
+            val params = LinearLayout.LayoutParams(
+                0,
+                dp(46),
+                1f
+            )
+            params.setMargins(dp(3), dp(4), dp(3), dp(4))
+            parent.addView(button, params)
+        }
+
+        fun toolRow(
+            parent: LinearLayout,
+            first: Pair<String, () -> Unit>,
+            second: Pair<String, () -> Unit>
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            toolButton(row, first.first, first.second)
+            toolButton(row, second.first, second.second)
+            parent.addView(row)
+        }
+
+        // HEADER
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(16))
+        }
+
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        heading.addView(textView("AURIX", 25f, cyan, true))
+        heading.addView(textView("VIDEO STUDIO  •  PRO EDITOR", 11f, white, true))
+        header.addView(
+            heading,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
+        val newProject = smallButton("NEW PROJECT") {
+            AlertDialog.Builder(this)
+                .setTitle("Create new project?")
+                .setMessage("Current timeline and imported media will be cleared.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CREATE") { _, _ ->
+                    scriptInput.setText("")
+                    scenes.clear()
+                    videoClips.clear()
+                    videoUri = null
+                    musicUri = null
+                    voiceUri = null
+                    imageOverlayUri = null
+                    pipVideoUri = null
+                    pipScale = 0.30f
+                    pipPosition = "Bottom Right"
+                    overlayText = ""
+                    selectedFilter = "Original"
+                    player?.stop()
+                    player?.release()
+                    player = null
+                    playerView.player = null
+                    refreshTimeline()
+                    setStatus("New project created")
+                }
+                .show()
+        }
+        header.addView(newProject)
+        content.addView(header)
+
+        // PROJECT SETTINGS
+        val projectCard = card("PROJECT SETTINGS")
+        val projectName = edit("Project name")
+        projectCard.addView(projectName)
+        projectCard.addView(
+            label("RAHASYA UNLIMITED  •  SHORTS WORKSPACE")
+        )
+
+        // PREVIEW
+        val previewCard = card("PREVIEW MONITOR")
+
         playerView = PlayerView(this).apply {
             useController = true
             setBackgroundColor(Color.BLACK)
+            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
-        content.addView(playerView, LinearLayout.LayoutParams(-1, dp(220)))
-        content.addView(actionButton("IMPORT MULTIPLE VIDEOS") { videoPicker.launch("video/*") })
-        content.addView(actionButton("IMPORT BACKGROUND MUSIC") { audioPicker.launch("audio/*") })
-        content.addView(actionButton("PLAY VIDEO") { player?.play() })
-        content.addView(actionButton("PAUSE VIDEO") { player?.pause() })
-        content.addView(actionButton("STOP VIDEO") { player?.stop() })
 
-        content.addView(sectionTitle("AUDIO MIXER"))
-        addVolumeControl(content, "VIDEO VOLUME", 100) {
+        previewCard.addView(
+            playerView,
+            LinearLayout.LayoutParams(-1, dp(330))
+        )
+
+        val previewControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        toolButton(previewControls, "PLAY") {
+            player?.play()
+        }
+        toolButton(previewControls, "PAUSE") {
+            player?.pause()
+        }
+        toolButton(previewControls, "STOP") {
+            player?.stop()
+        }
+        previewCard.addView(previewControls)
+
+        previewCard.addView(
+            label("Preview currently plays the selected source clip.")
+        )
+
+        // MEDIA IMPORT
+        val mediaCard = card("MEDIA LIBRARY")
+
+        toolRow(
+            mediaCard,
+            "IMPORT VIDEO" to {
+                videoPicker.launch("video/*")
+            },
+            "IMPORT MUSIC" to {
+                audioPicker.launch("audio/*")
+            }
+        )
+
+        toolRow(
+            mediaCard,
+            "IMPORT PIP" to {
+                pipVideoPicker.launch(arrayOf("video/*"))
+            },
+            "IMPORT IMAGE" to {
+                imagePicker.launch(arrayOf("image/*"))
+            }
+        )
+
+        // EDITING TOOLS
+        val editCard = card("EDITING TOOLS")
+
+        toolRow(
+            editCard,
+            "TRIM CLIPS" to {
+                if (videoClips.isEmpty()) {
+                    toast("Import a video first")
+                } else {
+                    showClipTrimDialog(0)
+                }
+            },
+            "FILTERS" to {
+                showFilterDialog()
+            }
+        )
+
+        toolRow(
+            editCard,
+            "TEXT / SUBTITLE" to {
+                showOverlayTextDialog()
+            },
+            "PIP POSITION" to {
+                showPipPositionDialog()
+            }
+        )
+
+        toolRow(
+            editCard,
+            "PIP SIZE" to {
+                showPipSizeDialog()
+            },
+            "REMOVE OVERLAYS" to {
+                imageOverlayUri = null
+                overlayText = ""
+                refreshTimeline()
+                setStatus("Overlays removed")
+            }
+        )
+
+        toolRow(
+            editCard,
+            "REMOVE PIP" to {
+                pipVideoUri = null
+                refreshTimeline()
+                setStatus("PIP removed")
+            },
+            "ADD SCENE" to {
+                addScene()
+            }
+        )
+
+        // SCRIPT AND VOICE
+        val scriptCard = card("SCRIPT & VOICE STUDIO")
+
+        scriptInput = EditText(this).apply {
+            hint = "Paste your Hindi narration script here..."
+            setTextColor(white)
+            setHintTextColor(Color.GRAY)
+            textSize = 15f
+            minLines = 5
+            gravity = Gravity.TOP
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(Color.rgb(12, 18, 34))
+        }
+
+        scriptCard.addView(
+            scriptInput,
+            LinearLayout.LayoutParams(-1, -2)
+        )
+
+        toolRow(
+            scriptCard,
+            "GENERATE SCENES" to {
+                generateScenes()
+            },
+            "PLAY NARRATION" to {
+                val value = scriptInput.text.toString().trim()
+                if (value.isNotEmpty()) {
+                    tts.speak(
+                        value,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "aurix_script"
+                    )
+                } else {
+                    toast("Enter script first")
+                }
+            }
+        )
+
+        toolRow(
+            scriptCard,
+            "STOP VOICE" to {
+                tts.stop()
+            },
+            "CREATE VOICE AUDIO" to {
+                generateNarrationAudio()
+            }
+        )
+
+        // TIMELINE
+        val timelineCard = card("MULTI-TRACK TIMELINE")
+
+        timeline = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setBackgroundColor(Color.rgb(12, 18, 34))
+        }
+
+        timelineCard.addView(timeline)
+
+        timelineCard.addView(
+            label("Manage imported clips, scenes, trims and track order below.")
+        )
+
+        // AUDIO MIXER
+        val mixerCard = card("AUDIO MIXER")
+
+        addVolumeControl(mixerCard, "VIDEO VOLUME", 100) {
             videoVolume = it
             player?.volume = it
         }
-        addVolumeControl(content, "VOICE VOLUME", 100) { voiceVolume = it }
-        addVolumeControl(content, "MUSIC VOLUME", 25) { musicVolume = it }
 
-        content.addView(sectionTitle("VOICE ENHANCEMENT"))
-        content.addView(label("NARRATION EQ • BASS / MID / TREBLE"))
-        addVoiceEqControl(content, "BASS", voiceBassDb) { voiceBassDb = it }
-        addVoiceEqControl(content, "MID", voiceMidDb) { voiceMidDb = it }
-        addVoiceEqControl(content, "TREBLE", voiceTrebleDb) { voiceTrebleDb = it }
-        addVoiceCompressorControl(content)
-        content.addView(actionButton("TOGGLE VOICE ENHANCEMENT") {
+        addVolumeControl(mixerCard, "VOICE VOLUME", 100) {
+            voiceVolume = it
+        }
+
+        addVolumeControl(mixerCard, "MUSIC VOLUME", 25) {
+            musicVolume = it
+        }
+
+        // VOICE PROCESSING
+        val voiceCard = card("VOICE ENHANCEMENT")
+
+        voiceCard.addView(
+            label("Three-band EQ and compressor for narration export.")
+        )
+
+        addVoiceEqControl(
+            voiceCard,
+            "BASS",
+            voiceBassDb
+        ) {
+            voiceBassDb = it
+        }
+
+        addVoiceEqControl(
+            voiceCard,
+            "MID",
+            voiceMidDb
+        ) {
+            voiceMidDb = it
+        }
+
+        addVoiceEqControl(
+            voiceCard,
+            "TREBLE",
+            voiceTrebleDb
+        ) {
+            voiceTrebleDb = it
+        }
+
+        addVoiceCompressorControl(voiceCard)
+
+        toolButton(
+            voiceCard,
+            if (voiceEnhancementEnabled) {
+                "VOICE PROCESSING: ON"
+            } else {
+                "VOICE PROCESSING: OFF"
+            }
+        ) {
             voiceEnhancementEnabled = !voiceEnhancementEnabled
             setStatus(
                 if (voiceEnhancementEnabled) {
-                    "Voice EQ and compressor enabled"
+                    "Voice processing enabled"
                 } else {
-                    "Voice EQ and compressor bypassed"
+                    "Voice processing bypassed"
                 }
             )
-        })
-        content.addView(sectionTitle("PICTURE IN PICTURE"))
-
-content.addView(actionButton("IMPORT PIP VIDEO") {
-    pipVideoPicker.launch(arrayOf("video/*"))
-})
-
-content.addView(actionButton("CHANGE PIP POSITION") {
-    showPipPositionDialog()
-})
-
-content.addView(actionButton("CHANGE PIP SIZE") {
-    showPipSizeDialog()
-})
-
-content.addView(actionButton("REMOVE PIP VIDEO") {
-    pipVideoUri = null
-    refreshTimeline()
-    setStatus("PIP video removed")
-})
-
-        content.addView(sectionTitle("OVERLAY EDITOR"))
-        content.addView(actionButton("ADD IMAGE / LOGO OVERLAY") {
-            imagePicker.launch(arrayOf("image/*"))
-        })
-        content.addView(actionButton("ADD TEXT / SUBTITLE OVERLAY") { showOverlayTextDialog() })
-        content.addView(actionButton("REMOVE OVERLAYS") {
-            imageOverlayUri = null
-            overlayText = ""
-            refreshTimeline()
-            setStatus("Overlays removed")
-        })
-
-        content.addView(sectionTitle("FILTERS & COLOR"))
-        content.addView(actionButton("CHOOSE VIDEO FILTER") { showFilterDialog() })
-
-        content.addView(sectionTitle("MULTI-CLIP TIMELINE"))
-        timeline = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(10, 10, 10, 10)
-            setBackgroundColor(panel)
+            toast(
+                if (voiceEnhancementEnabled) "Voice EQ enabled"
+                else "Voice EQ bypassed"
+            )
         }
-        content.addView(timeline)
-        content.addView(actionButton("ADD SCENE") { addScene() })
-        content.addView(actionButton("SPLIT SCENES FROM SCRIPT") { generateScenes() })
 
-        content.addView(sectionTitle("EXPORT"))
-        content.addView(
-    label("OUTPUT • FULL HD 1080p • 1080 × 1920 • VERTICAL 9:16")
-)
-        content.addView(actionButton("CREATE COMPLETE VIDEO") { exportFinal() })
-        exportProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        // EXPORT
+        val exportCard = card("FINAL VIDEO EXPORT")
+
+        exportCard.addView(
+            textView(
+                "FULL HD  •  1080 × 1920  •  VERTICAL 9:16",
+                13f,
+                white,
+                true
+            )
+        )
+
+        exportCard.addView(
+            label("Export location: Movies/AURIX")
+        )
+
+        exportProgress = ProgressBar(
+            this,
+            null,
+            android.R.attr.progressBarStyleHorizontal
+        ).apply {
             max = 100
             progress = 0
         }
-        content.addView(exportProgress, LinearLayout.LayoutParams(-1, dp(18)))
-        exportProgressText = TextView(this).apply {
-            text = "Export: 0%"
-            setTextColor(cyan)
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setPadding(8, 8, 8, 8)
-        }
-        content.addView(exportProgressText)
-        content.addView(actionButton("CANCEL EXPORT") { cancelExport() })
 
-        status = TextView(this).apply {
-            text = "AURIX Core Online"
-            textSize = 14f
-            setTextColor(cyan)
-            setPadding(8, 20, 8, 12)
-            gravity = Gravity.CENTER
+        exportCard.addView(
+            exportProgress,
+            LinearLayout.LayoutParams(-1, dp(12))
+        )
+
+        exportProgressText = textView(
+            "Export: 0%",
+            13f,
+            cyan,
+            true
+        )
+
+        exportCard.addView(exportProgressText)
+
+        val exportButton = actionButton("CREATE COMPLETE VIDEO") {
+            exportFinal()
         }
+        exportCard.addView(exportButton)
+
+        exportCard.addView(
+            actionButton("CANCEL EXPORT") {
+                cancelExport()
+            }
+        )
+
+        // STATUS
+        status = textView(
+            "AURIX CORE ONLINE  •  READY",
+            13f,
+            cyan,
+            true
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(16), dp(8), dp(16))
+        }
+
         content.addView(status)
+
         scroll.addView(content)
-        root.addView(scroll)
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(-1, -1)
+        )
+
         setContentView(root)
         refreshTimeline()
     }
