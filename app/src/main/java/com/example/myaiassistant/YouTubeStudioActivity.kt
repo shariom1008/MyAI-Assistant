@@ -56,7 +56,7 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         var visual: String = "",
         var clip: Uri? = null
     )
-
+    
     private val scenes = mutableListOf<Scene>()
 
     private val videoPicker =
@@ -227,6 +227,36 @@ private val progressRunnable = object : Runnable {
         content.addView(actionButton("STOP VIDEO") {
             player?.stop()
         })
+        content.addView(sectionTitle("VIDEO VOLUME"))
+
+val videoVolumeLabel = label("Video Volume: 100%")
+content.addView(videoVolumeLabel)
+
+val videoVolumeSlider = SeekBar(this).apply {
+    max = 100
+    progress = 100
+
+    setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
+            ) {
+                player?.volume = progress / 100f
+                videoVolumeLabel.text =
+                    "Video Volume: $progress%"
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        }
+    )
+}
+
+content.addView(videoVolumeSlider)
 
         content.addView(sectionTitle("TIMELINE"))
 
@@ -395,6 +425,13 @@ content.addView(exportProgressText)
             controls.addView(smallButton("EDIT") {
                 editScene(index)
             })
+            controls.addView(smallButton("DUPLICATE") {
+            duplicateScene(index)
+            })
+
+            controls.addView(smallButton("SPLIT") {
+            splitScene(index)
+            })
 
             controls.addView(smallButton("UP") {
                 moveScene(index, -1)
@@ -419,6 +456,57 @@ content.addView(exportProgressText)
             timeline.addView(item, params)
         }
     }
+    private fun duplicateScene(index: Int) {
+    if (index !in scenes.indices) return
+
+    val original = scenes[index]
+
+    val copy = Scene(
+        title = original.title + " Copy",
+        narration = original.narration,
+        visual = original.visual,
+        clip = original.clip
+    )
+
+    scenes.add(index + 1, copy)
+    refreshTimeline()
+
+    setStatus("Scene duplicated")
+}
+
+private fun splitScene(index: Int) {
+    if (index !in scenes.indices) return
+
+    val original = scenes[index]
+    val words = original.narration
+        .trim()
+        .split(Regex("\\s+"))
+
+    if (words.size < 2) {
+        toast("Scene narration is too short to split")
+        return
+    }
+
+    val middle = words.size / 2
+
+    val firstPart = words.take(middle).joinToString(" ")
+    val secondPart = words.drop(middle).joinToString(" ")
+
+    original.narration = firstPart
+
+    val secondScene = Scene(
+        title = original.title + " Part 2",
+        narration = secondPart,
+        visual = original.visual,
+        clip = original.clip
+    )
+
+    scenes.add(index + 1, secondScene)
+
+    refreshTimeline()
+    setStatus("Scene split successfully")
+}
+
 
     private fun editScene(index: Int) {
         val scene = scenes[index]
