@@ -23,6 +23,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
@@ -98,6 +103,13 @@ private val pipVideoPicker =
     private var videoVolume = 1f
     private var voiceVolume = 1f
     private var musicVolume = 0.25f
+
+    // Narration-only voice processing controls.
+    private var voiceBassDb = 0f
+    private var voiceMidDb = 0f
+    private var voiceTrebleDb = 0f
+    private var voiceCompressorAmount = 0.55f
+    private var voiceEnhancementEnabled = true
 
     private data class VideoClip(
         val id: Long,
@@ -293,6 +305,23 @@ private val pipVideoPicker =
         }
         addVolumeControl(content, "VOICE VOLUME", 100) { voiceVolume = it }
         addVolumeControl(content, "MUSIC VOLUME", 25) { musicVolume = it }
+
+        content.addView(sectionTitle("VOICE ENHANCEMENT"))
+        content.addView(label("NARRATION EQ • BASS / MID / TREBLE"))
+        addVoiceEqControl(content, "BASS", voiceBassDb) { voiceBassDb = it }
+        addVoiceEqControl(content, "MID", voiceMidDb) { voiceMidDb = it }
+        addVoiceEqControl(content, "TREBLE", voiceTrebleDb) { voiceTrebleDb = it }
+        addVoiceCompressorControl(content)
+        content.addView(actionButton("TOGGLE VOICE ENHANCEMENT") {
+            voiceEnhancementEnabled = !voiceEnhancementEnabled
+            setStatus(
+                if (voiceEnhancementEnabled) {
+                    "Voice EQ and compressor enabled"
+                } else {
+                    "Voice EQ and compressor bypassed"
+                }
+            )
+        })
         content.addView(sectionTitle("PICTURE IN PICTURE"))
 
 content.addView(actionButton("IMPORT PIP VIDEO") {
@@ -393,6 +422,58 @@ content.addView(actionButton("REMOVE PIP VIDEO") {
             })
         })
     }
+    private fun addVoiceEqControl(
+        content: LinearLayout,
+        title: String,
+        initialDb: Float,
+        onChanged: (Float) -> Unit
+    ) {
+        val initialProgress = ((initialDb.coerceIn(-12f, 12f) + 12f) * 10f).toInt()
+        val valueLabel = label("$title: ${"%.1f".format(Locale.US, initialDb)} dB")
+        content.addView(valueLabel)
+        content.addView(SeekBar(this).apply {
+            max = 240
+            progress = initialProgress
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    val db = (progress - 120) / 10f
+                    valueLabel.text = "$title: ${"%.1f".format(Locale.US, db)} dB"
+                    onChanged(db)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
+    }
+
+    private fun addVoiceCompressorControl(content: LinearLayout) {
+        val initial = (voiceCompressorAmount.coerceIn(0f, 1f) * 100f).toInt()
+        val valueLabel = label("COMPRESSOR: $initial%")
+        content.addView(valueLabel)
+        content.addView(SeekBar(this).apply {
+            max = 100
+            progress = initial
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    voiceCompressorAmount = progress / 100f
+                    valueLabel.text = "COMPRESSOR: $progress%"
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
+    }
+
     private fun showPipPositionDialog() {
     val positions = arrayOf(
         "Top Left", "Top Right",
@@ -854,7 +935,24 @@ sequences.add(EditedMediaItemSequence(videoItems))
             voiceUri?.let { uri ->
                 val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(uri))
                     .setRemoveVideo(true)
-                    .setEffects(Effects(buildGainProcessors(voiceVolume), emptyList()))
+                    .setEffects(
+                        Effects(
+                            buildGainProcessors(voiceVolume) +
+                                if (voiceEnhancementEnabled) {
+                                    listOf(
+                                        VoiceEnhancementAudioProcessor(
+                                            bassDb = voiceBassDb,
+                                            midDb = voiceMidDb,
+                                            trebleDb = voiceTrebleDb,
+                                            compressorAmount = voiceCompressorAmount
+                                        )
+                                    )
+                                } else {
+                                    emptyList()
+                                },
+                            emptyList()
+                        )
+                    )
                     .build()
                 sequences.add(EditedMediaItemSequence(listOf(voiceItem), false))
             }
@@ -1031,3 +1129,133 @@ val composition = compositionBuilder.build()
         super.onDestroy()
     }
 }
+
+/**
+ * Narration-only three-band EQ and gentle compressor.
+ *
+ * Supports PCM 16-bit and PCM float input. Other encodings are left untouched
+ * by returning AudioFormat.NOT_SET from onConfigure.
+ */
+@UnstableApi
+private class VoiceEnhancementAudioProcessor(
+    private val bassDb: Float,
+    private val midDb: Float,
+    private val trebleDb: Float,
+    private val compressorAmount: Float
+) : BaseAudioProcessor() {
+
+    private var channelCount = 0
+    private var sampleRate = 0
+    private var lowState = FloatArray(0)
+    private var midLowState = FloatArray(0)
+
+    private val bassGain = dbToGain(bassDb.coerceIn(-12f, 12f))
+    private val midGain = dbToGain(midDb.coerceIn(-12f, 12f))
+    private val trebleGain = dbToGain(trebleDb.coerceIn(-12f, 12f))
+    private val compression = compressorAmount.coerceIn(0f, 1f)
+
+    override fun onConfigure(
+        inputAudioFormat: AudioProcessor.AudioFormat
+    ): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
+            inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
+        ) {
+            return AudioProcessor.AudioFormat.NOT_SET
+        }
+
+        channelCount = inputAudioFormat.channelCount
+        sampleRate = inputAudioFormat.sampleRate
+        lowState = FloatArray(channelCount)
+        midLowState = FloatArray(channelCount)
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val inputBytes = inputBuffer.remaining()
+        if (inputBytes <= 0 || channelCount <= 0 || sampleRate <= 0) return
+
+        val isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        val bytesPerSample = if (isFloat) 4 else 2
+        val sampleCount = inputBytes / bytesPerSample
+        val outputBuffer = replaceOutputBuffer(sampleCount * bytesPerSample)
+        outputBuffer.order(ByteOrder.nativeOrder())
+
+        if (isFloat) {
+            val input = inputBuffer.slice().order(ByteOrder.nativeOrder()).asFloatBuffer()
+            val output = outputBuffer.asFloatBuffer()
+            for (i in 0 until sampleCount) {
+                val channel = i % channelCount
+                val processed = processSample(input.get(), channel)
+                output.put(processed)
+            }
+            outputBuffer.position(sampleCount * bytesPerSample)
+        } else {
+            val input = inputBuffer.slice().order(ByteOrder.nativeOrder()).asShortBuffer()
+            val output = outputBuffer.asShortBuffer()
+            for (i in 0 until sampleCount) {
+                val channel = i % channelCount
+                val sample = input.get() / 32768f
+                val processed = processSample(sample, channel)
+                val pcm = (processed * 32767f).toInt().coerceIn(-32768, 32767)
+                output.put(pcm.toShort())
+            }
+            outputBuffer.position(sampleCount * bytesPerSample)
+        }
+
+        inputBuffer.position(inputBuffer.limit())
+        outputBuffer.flip()
+    }
+
+    private fun processSample(input: Float, channel: Int): Float {
+        val x = input.coerceIn(-1f, 1f)
+
+        // One-pole low-pass splits the signal into low, mid and high bands.
+        val lowAlpha = (1f - kotlin.math.exp(
+            (-2.0 * Math.PI * 180.0 / sampleRate).toFloat()
+        )).coerceIn(0f, 1f)
+        val midAlpha = (1f - kotlin.math.exp(
+            (-2.0 * Math.PI * 3500.0 / sampleRate).toFloat()
+        )).coerceIn(0f, 1f)
+
+        lowState[channel] += lowAlpha * (x - lowState[channel])
+        midLowState[channel] += midAlpha * (x - midLowState[channel])
+
+        val low = lowState[channel]
+        val mid = midLowState[channel] - low
+        val high = x - midLowState[channel]
+
+        var y = low * bassGain + mid * midGain + high * trebleGain
+
+        // Gentle fixed-knee style peak compression. Amount 0 bypasses compression.
+        if (compression > 0f) {
+            val threshold = 0.72f
+            val magnitude = kotlin.math.abs(y)
+            if (magnitude > threshold) {
+                val excess = magnitude - threshold
+                val ratio = 1f + (compression * 3f)
+                val compressed = threshold + excess / ratio
+                y = kotlin.math.sign(y) * compressed
+            }
+        }
+
+        // Soft saturation prevents hard digital clipping after EQ boosts.
+        return kotlin.math.tanh(y * 1.15f) / kotlin.math.tanh(1.15f)
+    }
+
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        lowState.fill(0f)
+        midLowState.fill(0f)
+    }
+
+    override fun onReset() {
+        channelCount = 0
+        sampleRate = 0
+        lowState = FloatArray(0)
+        midLowState = FloatArray(0)
+    }
+
+    private fun dbToGain(db: Float): Float {
+        return Math.pow(10.0, (db / 20f).toDouble()).toFloat()
+    }
+}
+
