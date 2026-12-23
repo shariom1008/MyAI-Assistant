@@ -1321,6 +1321,8 @@ private fun createMixedComposition(
     ).build()
 }
 
+
+@OptIn(UnstableApi::class)
 private fun generateFullHdVideo() {
 
     val selectedScenes = scenes.filter {
@@ -1336,126 +1338,149 @@ private fun generateFullHdVideo() {
         return
     }
 
-    val editedItems = selectedScenes.map { scene ->
-
-        val mediaItem = MediaItem.fromUri(
-            Uri.parse(scene.clipUri!!)
-        )
-
-        EditedMediaItem.Builder(mediaItem)
-            .setRemoveAudio(false)
-            .build()
+    if (selectedScenes.any { it.narration.isBlank() }) {
+        Toast.makeText(
+            this,
+            "Har selected scene mein narration honi chahiye",
+            Toast.LENGTH_LONG
+        ).show()
+        return
     }
-
-val videoSequence = EditedMediaItemSequence(editedItems)
-    val composition = Composition.Builder(videoSequence).build()
 
     val outputFile = File(
         cacheDir,
         "AURIX_Video_${System.currentTimeMillis()}.mp4"
     )
 
-    statusText.text = "Video rendering started... Please wait."
-
-    val listener = object : Transformer.Listener {
-
-        override fun onCompleted(
-            composition: Composition,
-            exportResult: ExportResult
-        ) {
-            try {
-                val values = ContentValues().apply {
-                    put(
-                        MediaStore.MediaColumns.DISPLAY_NAME,
-                        outputFile.name
-                    )
-                    put(
-                        MediaStore.MediaColumns.MIME_TYPE,
-                        "video/mp4"
-                    )
-                    put(
-                        MediaStore.MediaColumns.RELATIVE_PATH,
-                        Environment.DIRECTORY_MOVIES + "/AURIX"
-                    )
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        put(MediaStore.MediaColumns.IS_PENDING, 1)
-                    }
-                }
-
-                val uri = contentResolver.insert(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    values
-                ) ?: throw Exception("Video save failed")
-
-                contentResolver.openOutputStream(uri)?.use { output ->
-                    outputFile.inputStream().use { input ->
-                        input.copyTo(output)
-                    }
-                } ?: throw Exception("Cannot write video")
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val complete = ContentValues().apply {
-                        put(MediaStore.MediaColumns.IS_PENDING, 0)
-                    }
-                    contentResolver.update(uri, complete, null, null)
-                }
-
-                outputFile.delete()
-
-                statusText.text =
-                    "Video exported successfully! Movies/AURIX"
-
-                Toast.makeText(
-                    this@YouTubeStudioActivity,
-                    "AURIX Video Ready!",
-                    Toast.LENGTH_LONG
-                ).show()
-
-            } catch (e: Exception) {
-                statusText.text =
-                    "Video save error: ${e.message}"
-            }
-        }
-
-        override fun onError(
-            composition: Composition,
-            exportResult: ExportResult,
-            exportException: ExportException
-        ) {
-            statusText.text =
-                "Video rendering failed: ${exportException.message}"
-        }
-    }
+    statusText.text = "Preparing scene audio and video..."
 
     try {
         val transformer = Transformer.Builder(this)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
-            .addListener(listener)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .addListener(object : Transformer.Listener {
+
+                override fun onCompleted(
+                    composition: Composition,
+                    exportResult: ExportResult
+                ) {
+                    try {
+                        if (!outputFile.exists() || outputFile.length() == 0L) {
+                            throw Exception("Exported video is empty")
+                        }
+
+                        val values = ContentValues().apply {
+                            put(
+                                MediaStore.MediaColumns.DISPLAY_NAME,
+                                outputFile.name
+                            )
+                            put(
+                                MediaStore.MediaColumns.MIME_TYPE,
+                                "video/mp4"
+                            )
+
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                put(
+                                    MediaStore.MediaColumns.RELATIVE_PATH,
+                                    Environment.DIRECTORY_MOVIES + "/AURIX"
+                                )
+                                put(MediaStore.MediaColumns.IS_PENDING, 1)
+                            }
+                        }
+
+                        val collection =
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                MediaStore.Video.Media.getContentUri(
+                                    MediaStore.VOLUME_EXTERNAL_PRIMARY
+                                )
+                            } else {
+                                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                            }
+
+                        val uri = contentResolver.insert(
+                            collection,
+                            values
+                        ) ?: throw Exception("Could not create video file")
+
+                        contentResolver.openOutputStream(uri)?.use { output ->
+                            outputFile.inputStream().use { input ->
+                                input.copyTo(output)
+                            }
+                        } ?: throw Exception("Could not write exported video")
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val complete = ContentValues().apply {
+                                put(MediaStore.MediaColumns.IS_PENDING, 0)
+                            }
+                            contentResolver.update(uri, complete, null, null)
+                        }
+
+                        outputFile.delete()
+
+                        statusText.text =
+                            "Video exported successfully! Movies/AURIX"
+
+                        Toast.makeText(
+                            this@YouTubeStudioActivity,
+                            "AURIX Video Ready!",
+                            Toast.LENGTH_LONG
+                        ).show()
+
+                    } catch (e: Exception) {
+                        statusText.text =
+                            "Video save error: ${e.message}"
+                    }
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException
+                ) {
+                    outputFile.delete()
+                    statusText.text =
+                        "Video rendering failed: ${exportException.message}"
+
+                    Toast.makeText(
+                        this@YouTubeStudioActivity,
+                        "Video export failed",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            })
             .build()
-        
-prepareMixedComposition(selectedScenes) { mixedComposition, audioFiles ->
 
-    if (mixedComposition == null) {
-        statusText.text = "Audio/Video preparation failed."
-        return@prepareMixedComposition
-    }
+        statusText.text = "Generating narration and synchronizing scenes..."
 
-    try {
-        transformer.start(
-            mixedComposition,
-            outputFile.absolutePath
-        )
+        prepareMixedComposition(selectedScenes) { mixedComposition, audioFiles ->
+
+            if (mixedComposition == null) {
+                outputFile.delete()
+                statusText.text =
+                    "Audio/video preparation failed. Check scene clips and narration."
+                return@prepareMixedComposition
+            }
+
+            try {
+                statusText.text = "Rendering final video..."
+
+                transformer.start(
+                    mixedComposition,
+                    outputFile.absolutePath
+                )
+
+            } catch (e: Exception) {
+                outputFile.delete()
+                statusText.text = "Export start error: ${e.message}"
+            }
+        }
+
     } catch (e: Exception) {
+        outputFile.delete()
         statusText.text = "Export error: ${e.message}"
     }
 }
 
-
-    } catch (e: Exception) {
-        statusText.text = "Export error: ${e.message}"
-    }
-}
 
 private fun startNewScript() {
     topicInput.text.clear()
