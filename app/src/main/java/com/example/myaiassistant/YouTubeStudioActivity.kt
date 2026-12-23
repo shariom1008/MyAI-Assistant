@@ -51,11 +51,17 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var exporting = false
 
     private data class Scene(
-        var title: String,
-        var narration: String,
-        var visual: String = "",
-        var clip: Uri? = null
-    )
+    var title: String,
+    var narration: String,
+    var visual: String = "",
+    var clip: Uri? = null,
+    var trimStartMs: Long = 0L,
+    var trimEndMs: Long = 0L
+)
+    private var videoVolume = 1f
+    private var voiceVolume = 1f
+    private var musicVolume = 0.25f
+    
     
     private val scenes = mutableListOf<Scene>()
 
@@ -227,6 +233,52 @@ private val progressRunnable = object : Runnable {
         content.addView(actionButton("STOP VIDEO") {
             player?.stop()
         })
+        content.addView(sectionTitle("AUDIO MIXER"))
+
+fun addVolumeControl(
+    title: String,
+    initial: Int,
+    onVolumeChanged: (Float) -> Unit
+) {
+    val volumeLabel = label("$title: $initial%")
+    content.addView(volumeLabel)
+
+    val slider = SeekBar(this).apply {
+        max = 100
+        progress = initial
+
+        setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    volumeLabel.text = "$title: $progress%"
+                    onVolumeChanged(progress / 100f)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            }
+        )
+    }
+
+    content.addView(slider)
+}
+
+addVolumeControl("VIDEO VOLUME", 100) {
+    videoVolume = it
+    player?.volume = it
+}
+
+addVolumeControl("VOICE VOLUME", 100) {
+    voiceVolume = it
+}
+
+addVolumeControl("MUSIC VOLUME", 25) {
+    musicVolume = it
+}
         content.addView(sectionTitle("VIDEO VOLUME"))
 
 val videoVolumeLabel = label("Video Volume: 100%")
