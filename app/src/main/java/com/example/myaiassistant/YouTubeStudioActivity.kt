@@ -886,73 +886,213 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
         statusText.text = "${scenes.size} scenes generated."
     }
 
-    private fun renderScenes() {
+    
+private fun renderScenes() {
 
-        sceneContainer.removeAllViews()
-        sceneEditors.clear()
+    sceneContainer.removeAllViews()
+    sceneEditors.clear()
 
-        scenes.forEachIndexed { index, scene ->
+    scenes.forEachIndexed { index, scene ->
 
-            val sceneCard = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                background = cardBackground()
-            }
-
-            sceneCard.addView(TextView(this).apply {
-                text = scene.title
-                textSize = 17f
-                setTextColor(cyan)
-                typeface = Typeface.DEFAULT_BOLD
-            })
-
-            val narration = EditText(this).apply {
-                setText(scene.narration)
-                hint = "Scene narration"
-                setTextColor(white)
-                setHintTextColor(muted)
-                setSingleLine(false)
-                minLines = 3
-                background = fieldBackground()
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-            }
-
-            val visual = EditText(this).apply {
-                setText(scene.visual)
-                hint = "Visual prompt"
-                setTextColor(white)
-                setHintTextColor(muted)
-                setSingleLine(false)
-                minLines = 3
-                background = fieldBackground()
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-            }
-
-            sceneCard.addView(narration, matchWrap().apply {
-                topMargin = dp(10)
-            })
-
-            sceneCard.addView(
-                actionButton(
-                    if (scene.clipUri != null) "VIDEO SELECTED ✓"
-                    else "CHOOSE VIDEO FROM GALLERY"
-                ) {
-                    pickVideoForScene(index)
-                },
-                matchWrap().apply { topMargin = dp(12) }
-            )
-
-            sceneCard.addView(visual, matchWrap().apply {
-                topMargin = dp(10)
-            })
-
-            sceneEditors.add(Pair(narration, visual))
-
-            sceneContainer.addView(sceneCard, matchWrap().apply {
-                bottomMargin = dp(12)
-            })
+        val sceneCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = cardBackground()
         }
+
+        // Scene heading and status
+        val headingRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val heading = TextView(this).apply {
+            text = "SCENE ${index + 1}"
+            textSize = 16f
+            setTextColor(cyan)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        headingRow.addView(
+            heading,
+            LinearLayout.LayoutParams(0, dp(42), 1f)
+        )
+
+        val status = TextView(this).apply {
+            text = if (!scene.clipUri.isNullOrBlank()) {
+                "● VIDEO READY"
+            } else {
+                "● PENDING"
+            }
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(
+                if (!scene.clipUri.isNullOrBlank())
+                    Color.rgb(100, 235, 180)
+                else
+                    Color.rgb(255, 190, 90)
+            )
+        }
+
+        headingRow.addView(status)
+        sceneCard.addView(headingRow)
+
+        // Scene narration
+        sceneCard.addView(TextView(this).apply {
+            text = "🎙 NARRATION"
+            textSize = 11f
+            setTextColor(cyan)
+            setPadding(0, dp(10), 0, dp(6))
+        })
+
+        val narration = EditText(this).apply {
+            setText(scene.narration)
+            hint = "Scene narration"
+            setTextColor(white)
+            setHintTextColor(muted)
+            textSize = 13f
+            setSingleLine(false)
+            minLines = 3
+            background = fieldBackground()
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+
+        sceneCard.addView(narration, matchWrap())
+
+        // Visual prompt
+        sceneCard.addView(TextView(this).apply {
+            text = "🎬 VISUAL PROMPT"
+            textSize = 11f
+            setTextColor(cyan)
+            setPadding(0, dp(12), 0, dp(6))
+        })
+
+        val visual = EditText(this).apply {
+            setText(scene.visual)
+            hint = "Describe the visual for this scene"
+            setTextColor(white)
+            setHintTextColor(muted)
+            textSize = 13f
+            setSingleLine(false)
+            minLines = 3
+            background = fieldBackground()
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+
+        sceneCard.addView(visual, matchWrap())
+
+        sceneEditors.add(Pair(narration, visual))
+
+        // Selected video information
+        val videoInfo = TextView(this).apply {
+            text = scene.clipUri?.let {
+                "Selected video: ${Uri.parse(it).lastPathSegment ?: "Video attached"}"
+            } ?: "No video attached to this scene"
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(0, dp(10), 0, dp(6))
+        }
+
+        sceneCard.addView(videoInfo)
+
+        // Gallery selection
+        sceneCard.addView(
+            actionButton(
+                if (scene.clipUri != null)
+                    "CHANGE VIDEO  ↻"
+                else
+                    "＋ CHOOSE VIDEO"
+            ) {
+                pickVideoForScene(index)
+            },
+            matchWrap()
+        )
+
+        // Scene management buttons
+        val manageRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        manageRow.addView(
+            actionButton("↑ MOVE UP") {
+                moveScene(index, -1)
+            },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginEnd = dp(4)
+            }
+        )
+
+        manageRow.addView(
+            actionButton("↓ MOVE DOWN") {
+                moveScene(index, 1)
+            },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginStart = dp(4)
+            }
+        )
+
+        sceneCard.addView(manageRow, matchWrap().apply {
+            topMargin = dp(8)
+        })
+
+        sceneCard.addView(
+            actionButton("REMOVE SCENE  ✕") {
+                removeScene(index)
+            },
+            matchWrap().apply {
+                topMargin = dp(6)
+            }
+        )
+
+        sceneContainer.addView(
+            sceneCard,
+            matchWrap().apply {
+                bottomMargin = dp(14)
+            }
+        )
     }
+}
+
+private fun moveScene(index: Int, direction: Int) {
+
+    syncSceneEditors()
+
+    val newIndex = index + direction
+
+    if (index !in scenes.indices || newIndex !in scenes.indices) {
+        return
+    }
+
+    val scene = scenes.removeAt(index)
+    scenes.add(newIndex, scene)
+
+    renderScenes()
+
+    statusText.text = "Scene order updated."
+}
+
+private fun removeScene(index: Int) {
+
+    if (index !in scenes.indices) return
+
+    AlertDialog.Builder(this)
+        .setTitle("REMOVE SCENE?")
+        .setMessage("This scene will be removed from the current project.")
+        .setNegativeButton("CANCEL", null)
+        .setPositiveButton("REMOVE") { _, _ ->
+
+            syncSceneEditors()
+
+            scenes.removeAt(index)
+
+            renderScenes()
+
+            statusText.text = "Scene removed. ${scenes.size} scenes remaining."
+        }
+        .show()
+}
+
 
     private fun syncSceneEditors() {
 
