@@ -515,8 +515,7 @@ content.addView(exportProgressText)
         toast("TTS generation could not start")
     }
     }
-
-    private fun exportFinal() {
+private fun exportFinal() {
     val source = videoUri
 
     if (source == null) {
@@ -546,44 +545,43 @@ content.addView(exportProgressText)
             MediaItem.fromUri(source)
         ).build()
 
-        val sequences = mutableListOf<EditedMediaItemSequence>()
+        val sequences = ArrayList<EditedMediaItemSequence>()
 
-        // Main video track
+        // Main video sequence
         sequences.add(
-            EditedMediaItemSequence.withAudioAndVideoFrom(
-                listOf(videoItem)
-            )
+            EditedMediaItemSequence(videoItem)
         )
 
-        // Hindi narration track
+        // Hindi voice sequence
         voiceUri?.let { uri ->
             val voiceItem = EditedMediaItem.Builder(
                 MediaItem.fromUri(uri)
             ).build()
 
             sequences.add(
-                EditedMediaItemSequence.withAudioFrom(
-                    listOf(voiceItem)
+                EditedMediaItemSequence(
+                    listOf(voiceItem),
+                    false
                 )
             )
         }
 
-        // Background music track
+        // Background music sequence
         musicUri?.let { uri ->
             val musicItem = EditedMediaItem.Builder(
                 MediaItem.fromUri(uri)
             ).build()
 
             sequences.add(
-                EditedMediaItemSequence.withAudioFrom(
-                    listOf(musicItem)
+                EditedMediaItemSequence(
+                    listOf(musicItem),
+                    true
                 )
             )
         }
 
-        val composition = Composition.Builder(
-            *sequences.toTypedArray()
-        ).build()
+        val composition: Composition =
+            Composition.Builder(sequences).build()
 
         transformer = Transformer.Builder(this)
             .addListener(object : Transformer.Listener {
@@ -643,32 +641,7 @@ content.addView(exportProgressText)
         setStatus("Export error: ${e.message}")
         toast("Could not start export")
     }
-    }
-
-    private fun cancelExport() {
-    if (!exporting) {
-        toast("No export running")
-        return
-    }
-
-    try {
-        transformer?.cancel()
-    } catch (_: Exception) {
-    }
-
-    exportHandler.removeCallbacks(progressRunnable)
-
-    exporting = false
-    transformer = null
-
-    exportFile?.delete()
-    exportFile = null
-
-    exportProgress.progress = 0
-    exportProgressText.text = "Export cancelled"
-
-    setStatus("Export cancelled")
-    }
+}
     private fun label(value: String): TextView {
         return TextView(this).apply {
             text = value
