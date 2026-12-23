@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -85,6 +86,11 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
     private var narrationPreviewPlayer: ExoPlayer? = null
     private var previewPlayerView: PlayerView? = null
     private var scenePreviewPlayer: ExoPlayer? = null
+    private var musicPreviewPlayer: ExoPlayer? = null
+    private var musicUri: String? = null
+    private var musicVolume = 0.35f
+    private lateinit var musicTrackLabel: TextView
+    private lateinit var timelineContainer: LinearLayout
 
     private var exportTransformer: Transformer? = null
     private var exportOutputFile: File? = null
@@ -106,6 +112,8 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
         narrationVolume = prefs.getFloat("narration_volume", 1f)
         speechRate = prefs.getFloat("speech_rate", 1f)
         speechPitch = prefs.getFloat("speech_pitch", 1f)
+        musicVolume = prefs.getFloat("music_volume", 0.35f)
+        musicUri = prefs.getString("music_uri", null)
         tts = TextToSpeech(this, this)
         buildScreen()
         restoreDraft()
@@ -173,14 +181,31 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
         sceneContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(sceneContainer, matchWrap())
 
-        addSection(page, "04  /  AUDIO STUDIO & MIXER")
-        val transport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        transport.addView(actionButton("▶ PLAY MIX") { startAudioMixerPreview() }, weightParams())
-        transport.addView(actionButton("⏸ PAUSE") { videoPreviewPlayer?.pause(); narrationPreviewPlayer?.pause() }, weightParams())
-        transport.addView(actionButton("⏹ STOP") { stopMixer() }, weightParams())
-        page.addView(transport, matchWrap())
+        addSection(page, "04  /  MULTI-TRACK TIMELINE")
+        val timelineCard = cardColumn()
+        timelineCard.addView(label("EDITING TIMELINE", 14f, white, true))
+        timelineCard.addView(label("Video • Voice • Music • Scene order", 11f, muted).apply { setPadding(0, dp(3), 0, dp(8)) })
         previewPlayerView = PlayerView(this).apply { useController = true; player = null; setBackgroundColor(Color.BLACK) }
-        page.addView(previewPlayerView, LinearLayout.LayoutParams(-1, dp(215)).apply { topMargin = dp(10); bottomMargin = dp(10) })
+        timelineCard.addView(previewPlayerView, LinearLayout.LayoutParams(-1, dp(190)).apply { bottomMargin = dp(6) })
+        val timelineTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        timelineTransport.addView(actionButton("▶ PLAY") { startAudioMixerPreview() }, weightParams())
+        timelineTransport.addView(actionButton("Ⅱ PAUSE") { videoPreviewPlayer?.pause(); narrationPreviewPlayer?.pause(); musicPreviewPlayer?.pause() }, weightParams())
+        timelineTransport.addView(actionButton("■ STOP") { stopMixer() }, weightParams())
+        timelineCard.addView(timelineTransport, matchWrap().apply { bottomMargin = dp(8) })
+        timelineContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        timelineCard.addView(timelineContainer, matchWrap())
+        val musicTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        musicTools.addView(actionButton("＋ ADD MUSIC") { pickMusic() }, weightParams())
+        musicTools.addView(actionButton("REMOVE MUSIC") { musicUri = null; prefs.edit().remove("music_uri").apply(); renderTimeline(); toast("Music track removed") }, weightParams())
+        timelineCard.addView(musicTools, matchWrap().apply { topMargin = dp(8) })
+        musicTrackLabel = label("No background music selected", 11f, muted).apply { setPadding(0, dp(6), 0, 0) }
+        timelineCard.addView(musicTrackLabel, matchWrap())
+        timelineCard.addView(label("Music volume", 12f, white).apply { setPadding(0, dp(8), 0, 0) })
+        timelineCard.addView(volumeSlider(musicVolume) { v -> musicVolume = v; musicPreviewPlayer?.volume = v; prefs.edit().putFloat("music_volume", v).apply() }, matchWrap())
+        page.addView(timelineCard, matchWrap().apply { bottomMargin = dp(16) })
+        renderTimeline()
+
+        addSection(page, "05  /  AUDIO STUDIO & MIXER")
         page.addView(label("Original video audio", 13f, white))
         page.addView(volumeSlider(originalVideoVolume) { v -> originalVideoVolume = v; videoPreviewPlayer?.volume = v; prefs.edit().putFloat("video_volume", v).apply() }, matchWrap())
         page.addView(label("Narration volume", 13f, white))
@@ -191,12 +216,12 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(valueSlider(speechPitch, 50, 150) { v -> speechPitch = v; tts?.setPitch(v); prefs.edit().putFloat("speech_pitch", v).apply() }, matchWrap())
         page.addView(actionButton("GENERATE SELECTED SCENE AUDIO") { generateAllSceneAudio() }, matchWrap().apply { topMargin = dp(8) })
 
-        addSection(page, "05  /  VIDEO EXPORT STUDIO")
+        addSection(page, "06  /  VIDEO EXPORT STUDIO")
         page.addView(label("Exports a mixed video using selected scene clips and generated narration. Output size follows the source video; use 1080p source clips for a true Full HD result.", 11f, muted))
         page.addView(actionButton("🎬 EXPORT VIDEO") { generateFullHdVideo() }, matchWrap().apply { topMargin = dp(8) })
         page.addView(actionButton("CANCEL EXPORT") { cancelExport() }, matchWrap().apply { topMargin = dp(6); bottomMargin = dp(18) })
 
-        addSection(page, "06  /  YOUTUBE PUBLISH CENTER")
+        addSection(page, "07  /  YOUTUBE PUBLISH CENTER")
         titleInput = editField("Video title", 2)
         descriptionInput = editField("Description", 5)
         tagsInput = editField("Tags separated by commas", 3)
@@ -212,7 +237,7 @@ class YouTubeStudioActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(actionButton("COPY TAGS") { copyText(tagsInput.text.toString(), "Tags") }, matchWrap().apply { topMargin = dp(6) })
         page.addView(actionButton("SAVE PUBLISH DETAILS") { savePublishDetails() }, matchWrap().apply { topMargin = dp(6) })
 
-        addSection(page, "07  /  PRODUCTION STATUS")
+        addSection(page, "08  /  PRODUCTION STATUS")
         statusText = TextView(this).apply { text = "Ready. Create a script or write your own narration."; textSize = 12f; setTextColor(muted); setPadding(dp(14), dp(14), dp(14), dp(14)); background = cardBackground() }
         page.addView(statusText, matchWrap().apply { bottomMargin = dp(12) })
         page.addView(label("AI research, source verification, image/video generation and direct YouTube upload require their own API/OAuth integrations. This workspace does not claim those external actions are active until configured.", 11f, muted))
@@ -251,22 +276,52 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
         if (key.isBlank()) { statusText.text = "Gemini API Key missing. Check GitHub Secrets."; return }
         statusText.text = loading
         Thread {
-            var conn: HttpURLConnection? = null
-            try {
-                conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 30000; readTimeout = 60000; doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                    setRequestProperty("x-goog-api-key", key)
-                }
-                val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
-                val response = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                if (code !in 200..299) throw Exception("Gemini API error ($code): $response")
-                val text = JSONObject(response).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
-                runOnUiThread { onSuccess(text) }
-            } catch (e: Exception) { runOnUiThread { statusText.text = "Gemini error: ${e.message}" } }
-            finally { conn?.disconnect() }
+            var lastError = "Unknown Gemini error"
+            var attempt = 0
+            while (attempt < 2) {
+                var conn: HttpURLConnection? = null
+                try {
+                    conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 45000
+                        readTimeout = 150000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                        setRequestProperty("x-goog-api-key", key)
+                    }
+                    val body = JSONObject()
+                        .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                        .put("generationConfig", JSONObject().put("temperature", 0.75).put("maxOutputTokens", 4096))
+                    conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val code = conn.responseCode
+                    val response = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) {
+                        val detail = try { JSONObject(response).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                        lastError = "Gemini API $code: ${detail?.takeIf { !it.isNullOrBlank() } ?: response.take(500)}"
+                        if (code == 429 || code in 500..599) throw java.io.IOException(lastError)
+                        throw IllegalStateException(lastError)
+                    }
+                    val root = JSONObject(response)
+                    val candidates = root.optJSONArray("candidates") ?: throw Exception("Gemini returned no candidates. Check API quota and key permissions.")
+                    val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                        ?: throw Exception("Gemini returned an empty response.")
+                    val result = buildString { for (i in 0 until parts.length()) append(parts.optJSONObject(i)?.optString("text").orEmpty()) }.trim()
+                    if (result.isBlank()) throw Exception("Gemini response was empty. Try again.")
+                    runOnUiThread { onSuccess(result) }
+                    return@Thread
+                } catch (e: Exception) {
+                    lastError = when (e) {
+                        is java.net.SocketTimeoutException -> "Request timed out. Check internet and retry."
+                        is java.net.UnknownHostException -> "No internet connection."
+                        else -> e.message ?: "Gemini request failed"
+                    }
+                    attempt++
+                    if (attempt < 2 && (e is java.io.IOException || e is java.net.SocketTimeoutException)) {
+                        try { Thread.sleep(1200) } catch (_: InterruptedException) { }
+                    } else break
+                } finally { conn?.disconnect() }
+            }
+            runOnUiThread { statusText.text = "Gemini failed: $lastError"; toast("AI request failed. See status for details.") }
         }.start()
     }
 
@@ -282,14 +337,14 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
     private fun clearScript() {
         AlertDialog.Builder(this).setTitle("CLEAR CURRENT PROJECT?").setMessage("Current topic, script and scenes will be cleared. Saved projects remain safe.")
             .setNegativeButton("CANCEL", null).setPositiveButton("CLEAR") { _, _ ->
-                topicInput.text.clear(); scriptInput.text.clear(); scenes.clear(); sceneEditors.clear(); sceneContainer.removeAllViews()
+                topicInput.text.clear(); scriptInput.text.clear(); scenes.clear(); sceneEditors.clear(); sceneContainer.removeAllViews(); renderTimeline()
                 prefs.edit().remove("draft_topic").remove("draft_script").apply(); statusText.text = "Current script and scenes cleared."
             }.show()
     }
 
     private fun startNewScript() {
         if (exportInProgress) { toast("Wait until export finishes"); return }
-        topicInput.text.clear(); scriptInput.text.clear(); scenes.clear(); sceneEditors.clear(); sceneContainer.removeAllViews()
+        topicInput.text.clear(); scriptInput.text.clear(); scenes.clear(); sceneEditors.clear(); sceneContainer.removeAllViews(); renderTimeline()
         titleInput.text.clear(); descriptionInput.text.clear(); tagsInput.text.clear(); thumbnailPromptInput.text.clear()
         stopMixer(); statusText.text = "New project started."; toast("New project ready")
     }
@@ -359,38 +414,87 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
     }
 
     private fun renderScenes() {
-        sceneContainer.removeAllViews(); sceneEditors.clear()
+        sceneContainer.removeAllViews()
         scenes.forEachIndexed { index, scene ->
-            val box = cardColumn()
-            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            top.addView(label("SCENE ${index + 1}", 15f, cyan, true), LinearLayout.LayoutParams(0, dp(40), 1f))
-            top.addView(label(if (scene.clipUri.isNullOrBlank()) "● VIDEO PENDING" else "● VIDEO READY", 10f, if (scene.clipUri.isNullOrBlank()) Color.rgb(255, 190, 90) else Color.rgb(100, 235, 180), true))
-            box.addView(top)
-            box.addView(label("SCENE NAME", 10f, cyan, true).apply { setPadding(0, dp(5), 0, dp(4)) })
-            val name = editField("Scene title", 1).apply { setText(scene.title) }; box.addView(name, matchWrap())
-            box.addView(label("🎙 NARRATION", 10f, cyan, true).apply { setPadding(0, dp(9), 0, dp(4)) })
-            val narration = editField("Scene narration", 4).apply { setText(scene.narration); gravity = Gravity.TOP }
-            box.addView(narration, matchWrap())
-            box.addView(label("🎬 VISUAL PROMPT", 10f, cyan, true).apply { setPadding(0, dp(9), 0, dp(4)) })
-            val visual = editField("Visual direction", 4).apply { setText(scene.visual); gravity = Gravity.TOP }
-            box.addView(visual, matchWrap())
-            sceneEditors.add(Pair(narration, visual))
-            name.tag = index
-            name.addTextChangedListener(SimpleTextWatcher { scene.title = it })
-            val videoName = scene.clipUri?.let { Uri.parse(it).lastPathSegment ?: "Video attached" } ?: "No video attached"
-            box.addView(label("Video: $videoName", 10f, muted).apply { setPadding(0, dp(8), 0, dp(6)) })
-            box.addView(actionButton(if (scene.clipUri == null) "＋ CHOOSE VIDEO" else "CHANGE VIDEO") { syncSceneEditors(); pendingSceneIndex = index; pickVideo() }, matchWrap())
-            val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row1.addView(actionButton("▶ PREVIEW VIDEO") { syncSceneEditors(); previewScene(index) }, weightParams())
-            row1.addView(actionButton("🎙 PREVIEW VOICE") { syncSceneEditors(); previewSceneVoice(index) }, weightParams())
-            box.addView(row1, matchWrap().apply { topMargin = dp(5) })
-            val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row2.addView(actionButton("↑ MOVE") { moveScene(index, -1) }, weightParams())
-            row2.addView(actionButton("↓ MOVE") { moveScene(index, 1) }, weightParams())
-            row2.addView(actionButton("REMOVE") { removeScene(index) }, weightParams())
-            box.addView(row2, matchWrap().apply { topMargin = dp(5) })
-            sceneContainer.addView(box, matchWrap().apply { bottomMargin = dp(12) })
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(8), dp(8), dp(8))
+                background = cardBackground()
+            }
+            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            info.addView(label("${index + 1}. ${scene.title}", 13f, white, true))
+            info.addView(label(if (scene.clipUri.isNullOrBlank()) "VIDEO NOT ADDED" else "VIDEO READY  •  ${Uri.parse(scene.clipUri).lastPathSegment ?: "Clip attached"}", 10f, if (scene.clipUri.isNullOrBlank()) Color.rgb(255, 190, 90) else Color.rgb(100, 235, 180)))
+            row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(actionButton("EDIT") { editScene(index) }, LinearLayout.LayoutParams(dp(68), dp(40)))
+            sceneContainer.addView(row, matchWrap().apply { bottomMargin = dp(6) })
         }
+        renderTimeline()
+    }
+
+    private fun editScene(index: Int) {
+        if (index !in scenes.indices) return
+        val scene = scenes[index]
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), 0) }
+        val name = editField("Scene title", 1).apply { setText(scene.title) }
+        val narration = editField("Narration", 5).apply { setText(scene.narration); gravity = Gravity.TOP }
+        val visual = editField("Visual prompt", 3).apply { setText(scene.visual); gravity = Gravity.TOP }
+        panel.addView(label("SCENE NAME", 10f, cyan, true)); panel.addView(name, matchWrap())
+        panel.addView(label("NARRATION", 10f, cyan, true).apply { setPadding(0, dp(8), 0, dp(4)) }); panel.addView(narration, matchWrap())
+        panel.addView(label("VISUAL PROMPT", 10f, cyan, true).apply { setPadding(0, dp(8), 0, dp(4)) }); panel.addView(visual, matchWrap())
+        val video = actionButton(if (scene.clipUri == null) "＋ CHOOSE VIDEO" else "CHANGE VIDEO") { pendingSceneIndex = index; pickVideo() }
+        panel.addView(video, matchWrap().apply { topMargin = dp(8) })
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(actionButton("PREVIEW VIDEO") { previewScene(index) }, weightParams())
+        controls.addView(actionButton("PREVIEW VOICE") { scene.narration = narration.text.toString(); previewSceneVoice(index) }, weightParams())
+        panel.addView(controls, matchWrap().apply { topMargin = dp(6) })
+        val order = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        order.addView(actionButton("↑ MOVE") { moveScene(index, -1) }, weightParams())
+        order.addView(actionButton("↓ MOVE") { moveScene(index, 1) }, weightParams())
+        order.addView(actionButton("REMOVE") { removeScene(index) }, weightParams())
+        panel.addView(order, matchWrap().apply { topMargin = dp(5) })
+        AlertDialog.Builder(this).setTitle("EDIT SCENE ${index + 1}").setView(panel)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE") { _, _ ->
+                scene.title = name.text.toString().ifBlank { "Scene ${index + 1}" }
+                scene.narration = narration.text.toString().trim()
+                scene.visual = visual.text.toString().trim()
+                renderScenes(); statusText.text = "Scene updated."
+            }.show()
+    }
+
+    private fun renderTimeline() {
+        if (!::timelineContainer.isInitialized) return
+        timelineContainer.removeAllViews()
+        val trackSpecs = listOf("VIDEO", "VOICE")
+        trackSpecs.forEach { track ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4)) }
+            line.addView(label(track, 9f, cyan, true), LinearLayout.LayoutParams(dp(48), dp(42)))
+            val strip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val clips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            scenes.forEachIndexed { i, scene ->
+                val text = when (track) {
+                    "VIDEO" -> if (scene.clipUri.isNullOrBlank()) "＋ CLIP ${i + 1}" else "▶ ${i + 1}  ${scene.title}"
+                    "VOICE" -> if (scene.narration.isBlank()) "＋ VOICE ${i + 1}" else "🎙 ${i + 1}"
+                    else -> "T ${i + 1}"
+                }
+                clips.addView(actionButton(text) { editScene(i) }, LinearLayout.LayoutParams(dp(112), dp(40)).apply { marginEnd = dp(5) })
+            }
+            strip.addView(clips); line.addView(strip, LinearLayout.LayoutParams(0, dp(44), 1f)); timelineContainer.addView(line, matchWrap())
+        }
+        val musicLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4)) }
+        musicLine.addView(label("MUSIC", 9f, cyan, true), LinearLayout.LayoutParams(dp(48), dp(42)))
+        musicLine.addView(actionButton(if (musicUri.isNullOrBlank()) "＋ ADD MUSIC TRACK" else "♫ MUSIC ATTACHED  •  CHANGE") { pickMusic() }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        timelineContainer.addView(musicLine, matchWrap())
+        if (::musicTrackLabel.isInitialized) musicTrackLabel.text = musicUri?.let { "Music: ${Uri.parse(it).lastPathSegment ?: "Audio file selected"}" } ?: "No background music selected"
+    }
+
+    private fun pickMusic() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE); type = "audio/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 2102)
     }
 
     private fun moveScene(index: Int, direction: Int) {
@@ -417,12 +521,20 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
     @Deprecated("Using document picker compatibility flow")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 2101 && resultCode == RESULT_OK && data?.data != null) {
+        if (resultCode == RESULT_OK && data?.data != null) {
             val uri = data.data!!
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (pendingSceneIndex in scenes.indices) { scenes[pendingSceneIndex].clipUri = uri.toString(); renderScenes(); statusText.text = "Video assigned to ${scenes[pendingSceneIndex].title}." }
-            } catch (e: Exception) { statusText.text = "Video selection error: ${e.message}" }
+                when (requestCode) {
+                    2101 -> if (pendingSceneIndex in scenes.indices) {
+                        scenes[pendingSceneIndex].clipUri = uri.toString(); renderScenes(); statusText.text = "Video assigned to ${scenes[pendingSceneIndex].title}."
+                    }
+                    2102 -> {
+                        musicUri = uri.toString(); prefs.edit().putString("music_uri", musicUri).apply()
+                        renderTimeline(); statusText.text = "Background music added to timeline."
+                    }
+                }
+            } catch (e: Exception) { statusText.text = "Media selection error: ${e.message}" }
         }
         pendingSceneIndex = -1
     }
@@ -449,7 +561,7 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
         syncSceneEditors(); autoSaveDraft()
         val array = JSONArray()
         scenes.forEach { s -> array.put(JSONObject().put("title", s.title).put("narration", s.narration).put("visual", s.visual).put("clipUri", s.clipUri ?: "").put("audioFilePath", s.audioFilePath ?: "")) }
-        val project = JSONObject().put("topic", topicInput.text.toString()).put("script", scriptInput.text.toString()).put("scenes", array).put("publishTitle", titleInput.text.toString()).put("publishDescription", descriptionInput.text.toString()).put("publishTags", tagsInput.text.toString()).put("thumbnailPrompt", thumbnailPromptInput.text.toString()).put("savedAt", System.currentTimeMillis())
+        val project = JSONObject().put("topic", topicInput.text.toString()).put("script", scriptInput.text.toString()).put("scenes", array).put("musicUri", musicUri ?: "").put("musicVolume", musicVolume).put("publishTitle", titleInput.text.toString()).put("publishDescription", descriptionInput.text.toString()).put("publishTags", tagsInput.text.toString()).put("thumbnailPrompt", thumbnailPromptInput.text.toString()).put("savedAt", System.currentTimeMillis())
         val all = JSONArray(prefs.getString("saved_projects", "[]")); all.put(project); prefs.edit().putString("saved_projects", all.toString()).apply()
         toast("Project saved successfully"); statusText.text = "Project saved locally."
     }
@@ -461,9 +573,10 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
             AlertDialog.Builder(this).setTitle("SAVED PROJECTS").setItems(names) { _, which ->
                 val p = all.getJSONObject(which); topicInput.setText(p.optString("topic")); scriptInput.setText(p.optString("script"))
                 titleInput.setText(p.optString("publishTitle")); descriptionInput.setText(p.optString("publishDescription")); tagsInput.setText(p.optString("publishTags")); thumbnailPromptInput.setText(p.optString("thumbnailPrompt"))
+                musicUri = p.optString("musicUri").takeIf { it.isNotBlank() }; musicVolume = p.optDouble("musicVolume", 0.35).toFloat(); prefs.edit().putString("music_uri", musicUri).putFloat("music_volume", musicVolume).apply()
                 scenes.clear(); val arr = p.optJSONArray("scenes") ?: JSONArray()
                 for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); scenes.add(Scene(o.optString("title", "Scene ${i + 1}"), o.optString("narration"), o.optString("visual"), o.optString("clipUri").takeIf { it.isNotBlank() }, o.optString("audioFilePath").takeIf { it.isNotBlank() })) }
-                renderScenes(); autoSaveDraft(); statusText.text = "Project loaded."
+                renderScenes(); renderTimeline(); autoSaveDraft(); statusText.text = "Project loaded."
             }.setNegativeButton("CLOSE", null).show()
         } catch (e: Exception) { toast("Load error: ${e.message}") }
     }
@@ -501,6 +614,7 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
     private fun initializePreviewPlayers() {
         if (videoPreviewPlayer == null) videoPreviewPlayer = ExoPlayer.Builder(this).build().apply { volume = originalVideoVolume }
         if (narrationPreviewPlayer == null) narrationPreviewPlayer = ExoPlayer.Builder(this).build().apply { volume = narrationVolume }
+        if (musicPreviewPlayer == null) musicPreviewPlayer = ExoPlayer.Builder(this).build().apply { volume = musicVolume }
         previewPlayerView?.player = videoPreviewPlayer
     }
 
@@ -518,12 +632,14 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
                 }
                 videoPreviewPlayer?.setMediaItems(videoItems); narrationPreviewPlayer?.setMediaItems(files.map { MediaItem.fromUri(Uri.fromFile(it)) })
                 videoPreviewPlayer?.prepare(); narrationPreviewPlayer?.prepare(); videoPreviewPlayer?.volume = originalVideoVolume; narrationPreviewPlayer?.volume = narrationVolume
-                videoPreviewPlayer?.play(); narrationPreviewPlayer?.play(); statusText.text = "Audio mixer preview playing."
+                videoPreviewPlayer?.play(); narrationPreviewPlayer?.play()
+                musicUri?.let { uri -> musicPreviewPlayer?.setMediaItem(MediaItem.fromUri(Uri.parse(uri))); musicPreviewPlayer?.prepare(); musicPreviewPlayer?.volume = musicVolume; musicPreviewPlayer?.play() }
+                statusText.text = "Preview started. Tracks play together; final mix is combined during export."
             } catch (e: Exception) { statusText.text = "Preview error: ${e.message}" }
         } }
     }
 
-    private fun stopMixer() { videoPreviewPlayer?.stop(); narrationPreviewPlayer?.stop() }
+    private fun stopMixer() { videoPreviewPlayer?.stop(); narrationPreviewPlayer?.stop(); musicPreviewPlayer?.stop() }
     private fun getAudioDurationMs(file: File): Long = getDuration { it.setDataSource(file.absolutePath) }
     private fun getVideoDurationMs(uri: String): Long = getDuration { it.setDataSource(this, Uri.parse(uri)) }
     private fun getDuration(setup: (MediaMetadataRetriever) -> Unit): Long { val r = MediaMetadataRetriever(); return try { setup(r); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L } catch (_: Exception) { 0L } finally { try { r.release() } catch (_: Exception) {} } }
@@ -555,7 +671,28 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
         return output
     }
 
-    private fun createMixedComposition(videoItems: List<EditedMediaItem>, files: List<File>): Composition = Composition.Builder(listOf(EditedMediaItemSequence(videoItems), createNarrationSequence(files))).build()
+    private fun createMusicSequence(totalDurationMs: Long): EditedMediaItemSequence? {
+        val uri = musicUri ?: return null
+        val duration = getDuration { it.setDataSource(this, Uri.parse(uri)) }
+        if (duration <= 0L || totalDurationMs <= 0L) return null
+        val items = mutableListOf<EditedMediaItem>()
+        var remaining = totalDurationMs
+        while (remaining > 0L) {
+            val segment = minOf(duration, remaining)
+            val media = MediaItem.Builder().setUri(Uri.parse(uri))
+                .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(segment).build()).build()
+            items.add(EditedMediaItem.Builder(media).setEffects(createVolumeEffects(musicVolume)).build())
+            remaining -= segment
+        }
+        return EditedMediaItemSequence(items)
+    }
+
+    private fun createMixedComposition(videoItems: List<EditedMediaItem>, files: List<File>): Composition {
+        val sequences = mutableListOf(EditedMediaItemSequence(videoItems), createNarrationSequence(files))
+        val totalMs = files.sumOf { getAudioDurationMs(it) }
+        createMusicSequence(totalMs)?.let { sequences.add(it) }
+        return Composition.Builder(sequences).build()
+    }
 
     private fun generateFullHdVideo() {
         if (exportInProgress) { toast("Export already in progress"); return }
@@ -626,6 +763,7 @@ Natural spoken Hindi, strong curiosity hook, meaningful details, no invented dat
         scenePreviewPlayer?.release(); scenePreviewPlayer = null
         videoPreviewPlayer?.release(); videoPreviewPlayer = null
         narrationPreviewPlayer?.release(); narrationPreviewPlayer = null
+        musicPreviewPlayer?.release(); musicPreviewPlayer = null
         previewPlayerView?.player = null; previewPlayerView = null
         tts?.stop(); tts?.shutdown(); tts = null
         if (!exportInProgress) exportOutputFile?.delete()
