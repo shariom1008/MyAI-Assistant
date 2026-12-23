@@ -250,6 +250,32 @@ private val progressRunnable = object : Runnable {
         content.addView(actionButton("CREATE COMPLETE VIDEO") {
             exportFinal()
         })
+        exportProgress = ProgressBar(
+    this,
+    null,
+    android.R.attr.progressBarStyleHorizontal
+).apply {
+    max = 100
+    progress = 0
+}
+
+content.addView(
+    exportProgress,
+    LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        dp(18)
+    )
+)
+
+exportProgressText = TextView(this).apply {
+    text = "Export: 0%"
+    setTextColor(cyan)
+    textSize = 14f
+    gravity = Gravity.CENTER
+    setPadding(8, 8, 8, 8)
+}
+
+content.addView(exportProgressText)
 
         content.addView(actionButton("CANCEL EXPORT") {
             cancelExport()
@@ -435,121 +461,214 @@ private val progressRunnable = object : Runnable {
     }
 
     private fun generateNarrationAudio() {
-        val text = scriptInput.text.toString().trim()
+    val text = scriptInput.text.toString().trim()
 
-        if (text.isEmpty()) {
-            toast("Enter narration first")
-            return
+    if (text.isEmpty()) {
+        toast("Enter narration first")
+        return
+    }
+
+    val folder = File(
+        getExternalFilesDir(Environment.DIRECTORY_MUSIC),
+        "AURIX"
+    )
+
+    if (!folder.exists()) folder.mkdirs()
+
+    val output = File(folder, "aurix_narration.wav")
+
+    tts.setOnUtteranceProgressListener(
+        object : UtteranceProgressListener() {
+
+            override fun onStart(utteranceId: String?) {}
+
+            override fun onDone(utteranceId: String?) {
+                runOnUiThread {
+                    if (output.exists() && output.length() > 0) {
+                        voiceUri = Uri.fromFile(output)
+                        setStatus("Hindi narration ready for export")
+                        toast("Voice audio ready")
+                    } else {
+                        setStatus("Narration file was not created")
+                    }
+                }
+            }
+
+            override fun onError(utteranceId: String?) {
+                runOnUiThread {
+                    setStatus("Narration generation failed")
+                }
+            }
         }
+    )
 
-        val folder = File(
-            getExternalFilesDir(Environment.DIRECTORY_MUSIC),
-            "AURIX"
-        )
+    val result = tts.synthesizeToFile(
+        text,
+        null,
+        output,
+        "aurix_narration"
+    )
 
-        if (!folder.exists()) folder.mkdirs()
-
-        val output = File(folder, "aurix_narration.wav")
-
-        val result = tts.synthesizeToFile(
-            text,
-            null,
-            output,
-            "aurix_narration"
-        )
-
-        if (result == TextToSpeech.SUCCESS) {
-            setStatus("Narration audio generation started")
-        } else {
-            toast("Narration generation failed")
-        }
+    if (result == TextToSpeech.SUCCESS) {
+        setStatus("Generating Hindi narration...")
+    } else {
+        toast("TTS generation could not start")
+    }
     }
 
     private fun exportFinal() {
-        val source = videoUri
+    val source = videoUri
 
-        if (source == null) {
-            toast("Import a video first")
-            return
-        }
+    if (source == null) {
+        toast("Import a video first")
+        return
+    }
 
-        if (exporting) {
-            toast("Export already running")
-            return
-        }
+    if (exporting) {
+        toast("Export already running")
+        return
+    }
 
-        val folder = File(
-            getExternalFilesDir(Environment.DIRECTORY_MOVIES),
-            "AURIX"
+    val folder = File(
+        getExternalFilesDir(Environment.DIRECTORY_MOVIES),
+        "AURIX"
+    )
+
+    if (!folder.exists()) folder.mkdirs()
+
+    val output = File(
+        folder,
+        "AURIX_${System.currentTimeMillis()}.mp4"
+    )
+
+    try {
+        val videoItem = EditedMediaItem.Builder(
+            MediaItem.fromUri(source)
+        ).build()
+
+        val sequences = mutableListOf<EditedMediaItemSequence>()
+
+        // Main video track
+        sequences.add(
+            EditedMediaItemSequence.withAudioAndVideoFrom(
+                listOf(videoItem)
+            )
         )
-        if (!folder.exists()) folder.mkdirs()
 
-        val output = File(
-            folder,
-            "AURIX_${System.currentTimeMillis()}.mp4"
-        )
-
-        try {
-            val editedItem = EditedMediaItem.Builder(
-                MediaItem.fromUri(source)
+        // Hindi narration track
+        voiceUri?.let { uri ->
+            val voiceItem = EditedMediaItem.Builder(
+                MediaItem.fromUri(uri)
             ).build()
 
-            transformer = Transformer.Builder(this)
-                .addListener(object : Transformer.Listener {
-
-                    override fun onCompleted(
-                        composition: androidx.media3.transformer.Composition,
-                        exportResult: ExportResult
-                    ) {
-                        exporting = false
-                        setStatus("Export completed: ${output.absolutePath}")
-                        toast("Video exported successfully")
-                    }
-
-                    override fun onError(
-                        composition: androidx.media3.transformer.Composition,
-                        exportResult: ExportResult,
-                        exportException: ExportException
-                    ) {
-                        exporting = false
-                        setStatus("Export failed: ${exportException.message}")
-                        toast("Export failed")
-                    }
-                })
-                .build()
-
-            exporting = true
-            setStatus("Export started...")
-            transformer?.start(editedItem, output.absolutePath)
-
-        } catch (e: Exception) {
-            exporting = false
-            setStatus("Export error: ${e.message}")
-            toast("Could not start export")
+            sequences.add(
+                EditedMediaItemSequence.withAudioFrom(
+                    listOf(voiceItem)
+                )
+            )
         }
+
+        // Background music track
+        musicUri?.let { uri ->
+            val musicItem = EditedMediaItem.Builder(
+                MediaItem.fromUri(uri)
+            ).build()
+
+            sequences.add(
+                EditedMediaItemSequence.withAudioFrom(
+                    listOf(musicItem)
+                )
+            )
+        }
+
+        val composition = Composition.Builder(
+            *sequences.toTypedArray()
+        ).build()
+
+        transformer = Transformer.Builder(this)
+            .addListener(object : Transformer.Listener {
+
+                override fun onCompleted(
+                    composition: Composition,
+                    exportResult: ExportResult
+                ) {
+                    exporting = false
+                    exportHandler.removeCallbacks(progressRunnable)
+
+                    exportProgress.progress = 100
+                    exportProgressText.text = "Export completed: 100%"
+
+                    setStatus("Video saved: ${output.absolutePath}")
+                    toast("AURIX video exported successfully")
+
+                    transformer = null
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException
+                ) {
+                    exporting = false
+                    exportHandler.removeCallbacks(progressRunnable)
+
+                    setStatus("Export failed: ${exportException.message}")
+                    toast("Export failed")
+
+                    output.delete()
+                    transformer = null
+                }
+            })
+            .build()
+
+        exportFile = output
+        exporting = true
+
+        exportProgress.progress = 0
+        exportProgressText.text = "Preparing export..."
+
+        setStatus("Combining video, voice and music...")
+
+        transformer?.start(composition, output.absolutePath)
+
+        exportHandler.post(progressRunnable)
+
+    } catch (e: Exception) {
+        exporting = false
+        exportHandler.removeCallbacks(progressRunnable)
+
+        output.delete()
+        transformer = null
+
+        setStatus("Export error: ${e.message}")
+        toast("Could not start export")
+    }
     }
 
     private fun cancelExport() {
-        if (!exporting) {
-            toast("No export running")
-            return
-        }
+    if (!exporting) {
+        toast("No export running")
+        return
+    }
 
+    try {
         transformer?.cancel()
-        transformer = null
-        exporting = false
-        setStatus("Export cancelled")
+    } catch (_: Exception) {
     }
 
-    private fun sectionTitle(value: String): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = 17f
-            setTextColor(cyan)
-            setPadding(4, 20, 4, 10)
-        }
-    }
+    exportHandler.removeCallbacks(progressRunnable)
 
+    exporting = false
+    transformer = null
+
+    exportFile?.delete()
+    exportFile = null
+
+    exportProgress.progress = 0
+    exportProgressText.text = "Export cancelled"
+
+    setStatus("Export cancelled")
+    }
     private fun label(value: String): TextView {
         return TextView(this).apply {
             text = value
