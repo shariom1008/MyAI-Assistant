@@ -30,6 +30,8 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ProgressHolder
 import androidx.activity.ComponentActivity
+import android.media.MediaMetadataRetriever
+import android.text.InputType
 
 class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private val bg = Color.rgb(9, 13, 29)
@@ -43,12 +45,17 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var timeline: LinearLayout
     private lateinit var tts: TextToSpeech
+    private lateinit var trimStartInput: EditText
+    private lateinit var trimEndInput: EditText
 
     private var player: ExoPlayer? = null
     private var transformer: Transformer? = null
     private var videoUri: Uri? = null
     private var musicUri: Uri? = null
     private var exporting = false
+    private var videoTrimStartMs = 0L
+    private var videoTrimEndMs = 0L
+    private var videoDurationMs = 0L
 
     private data class Scene(
     var title: String,
@@ -62,18 +69,35 @@ class YouTubeStudioActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var voiceVolume = 1f
     private var musicVolume = 0.25f
     
-    
     private val scenes = mutableListOf<Scene>()
 
     private val videoPicker =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) {
-                videoUri = uri
-                playVideo(uri)
-                setStatus("Video imported successfully")
-                refreshTimeline()
-            }
-        }
+          if (uri != null) {
+    videoUri = uri
+
+    try {
+        val retriever = MediaMetadataRetriever()
+        retriever.setDataSource(this, uri)
+
+        videoDurationMs = retriever
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull() ?: 0L
+
+        retriever.release()
+
+        videoTrimStartMs = 0L
+        videoTrimEndMs = videoDurationMs
+
+    } catch (e: Exception) {
+        videoDurationMs = 0L
+        setStatus("Could not read video duration")
+    }
+
+    playVideo(uri)
+    setStatus("Video imported successfully")
+    refreshTimeline()
+          }
 
     private val audioPicker =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -233,6 +257,25 @@ private val progressRunnable = object : Runnable {
         content.addView(actionButton("STOP VIDEO") {
             player?.stop()
         })
+        content.addView(sectionTitle("VIDEO TRIM"))
+
+trimStartInput = edit("Start time in seconds").apply {
+    inputType = InputType.TYPE_CLASS_NUMBER or
+        InputType.TYPE_NUMBER_FLAG_DECIMAL
+    setText("0")
+}
+content.addView(trimStartInput)
+
+trimEndInput = edit("End time in seconds").apply {
+    inputType = InputType.TYPE_CLASS_NUMBER or
+        InputType.TYPE_NUMBER_FLAG_DECIMAL
+    setText("0")
+}
+content.addView(trimEndInput)
+
+content.addView(actionButton("APPLY VIDEO TRIM") {
+    applyVideoTrim()
+})
         content.addView(sectionTitle("AUDIO MIXER"))
 
 fun addVolumeControl(
@@ -421,6 +464,38 @@ content.addView(exportProgressText)
 
         refreshTimeline()
         setStatus("${scenes.size} scenes created")
+    }
+    private fun applyVideoTrim() {
+    val start = trimStartInput.text.toString()
+        .toDoubleOrNull() ?: 0.0
+
+    val end = trimEndInput.text.toString()
+        .toDoubleOrNull() ?: 0.0
+
+    val startMs = (start * 1000).toLong()
+    val endMs = (end * 1000).toLong()
+
+    if (videoUri == null) {
+        toast("Import video first")
+        return
+    }
+
+    if (startMs < 0 ||
+        endMs <= startMs ||
+        endMs > videoDurationMs
+    ) {
+        toast("Invalid trim range")
+        return
+    }
+
+    videoTrimStartMs = startMs
+    videoTrimEndMs = endMs
+
+    setStatus(
+        "Trim applied: ${start}s to ${end}s"
+    )
+
+    toast("Video trim settings applied")
     }
 
     private fun addScene() {
@@ -681,10 +756,25 @@ private fun exportFinal() {
     )
 
     try {
-        val videoItem = EditedMediaItem.Builder(
-            MediaItem.fromUri(source)
-        ).build()
+        val clippingConfiguration =
+    MediaItem.ClippingConfiguration.Builder()
+        .setStartPositionMs(videoTrimStartMs)
+        .setEndPositionMs(
+            if (videoTrimEndMs > 0L)
+                videoTrimEndMs
+            else
+                videoDurationMs
+        )
+        .build()
 
+val clippedMediaItem = MediaItem.Builder()
+    .setUri(source)
+    .setClippingConfiguration(clippingConfiguration)
+    .build()
+
+val videoItem = EditedMediaItem.Builder(
+    clippedMediaItem
+).build()
         val sequences = ArrayList<EditedMediaItemSequence>()
 
         // Main video sequence
