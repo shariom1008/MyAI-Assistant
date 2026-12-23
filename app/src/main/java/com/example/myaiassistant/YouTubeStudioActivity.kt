@@ -135,6 +135,15 @@ private val videoPicker =
             refreshTimeline()
         }
     }
+    private val audioPicker =
+    registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            musicUri = uri
+            setStatus("Background audio imported")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
